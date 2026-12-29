@@ -4,7 +4,7 @@
 // sem estado compartilhado com TransactionsComponent/CreditCardsComponent/CategoriesComponent
 // (mesmo padrao ja aceito em UX-6/MVP-6).
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
@@ -30,6 +30,7 @@ const RECENT_TRANSACTIONS_LIMIT = 5;
   standalone: true,
   imports: [CurrencyPipe, RouterLink],
   templateUrl: './dashboard.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './dashboard.component.scss'
 })
 export class DashboardComponent implements OnInit {

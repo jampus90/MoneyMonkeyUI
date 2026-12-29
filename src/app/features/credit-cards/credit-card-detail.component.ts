@@ -4,7 +4,7 @@
 // auth.interceptor.ts entregue no MVP-1. Acessada via link "Ver fatura" adicionado
 // a cada item da listagem em credit-cards.component.html (rota credit-cards/:creditCardId).
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -77,6 +77,7 @@ function installmentsCountRangeValidator(control: AbstractControl): ValidationEr
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe],
   templateUrl: './credit-card-detail.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './credit-card-detail.component.scss'
 })
 export class CreditCardDetailComponent implements OnInit {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { NavBarComponent } from './nav-bar.component';
@@ -11,7 +11,7 @@ describe('NavBarComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NavBarComponent],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideRouter(routes), provideHttpClient(withXhr()), provideHttpClientTesting()]
     }).compileComponents();
   });
 

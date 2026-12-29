@@ -2,7 +2,7 @@
 // conforme docs/specs/mvp-2-dashboard-transacoes.md. Autenticacao ja e tratada pelo
 // auth.interceptor.ts entregue no MVP-1.
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -67,6 +67,7 @@ function positiveNumberValidator(control: AbstractControl): ValidationErrors | n
   standalone: true,
   imports: [ReactiveFormsModule, CurrencyPipe, DatePipe],
   templateUrl: './transactions.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './transactions.component.scss'
 })
 export class TransactionsComponent implements OnInit {

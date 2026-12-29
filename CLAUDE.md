@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MoneyMoneyUI is the Angular frontend for **MoneyMonkey**, a personal finance app (transactions, categories, credit cards and invoices). It consumes the MoneyMonkey API (ASP.NET Core 8, separate repository) via JWT Bearer auth. Angular 19, standalone components (no NgModules), TypeScript, SCSS, RxJS, Jasmine/Karma.
+MoneyMoneyUI is the Angular frontend for **MoneyMonkey**, a personal finance app (transactions, categories, credit cards and invoices). It consumes the MoneyMonkey API (ASP.NET Core 8, separate repository) via JWT Bearer auth. Angular 22, standalone components (no NgModules), TypeScript, SCSS, RxJS, Jasmine/Karma.
 
 ## Commands
 

@@ -2,7 +2,7 @@
 // conforme docs/specs/mvp-4-cartoes-credito.md. Autenticacao ja e tratada pelo
 // auth.interceptor.ts entregue no MVP-1.
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -75,6 +75,7 @@ function dayRangeValidator(control: AbstractControl): ValidationErrors | null {
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, CurrencyPipe],
   templateUrl: './credit-cards.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './credit-cards.component.scss'
 })
 export class CreditCardsComponent implements OnInit {

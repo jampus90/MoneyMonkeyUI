@@ -2,7 +2,7 @@
 // conforme docs/specs/mvp-3-categorias.md. Autenticacao ja e tratada pelo
 // auth.interceptor.ts entregue no MVP-1.
 
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -26,6 +26,7 @@ const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   standalone: true,
   imports: [ReactiveFormsModule],
   templateUrl: './categories.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './categories.component.scss'
 })
 export class CategoriesComponent implements OnInit {
