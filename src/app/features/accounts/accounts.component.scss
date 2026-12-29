@@ -1,0 +1,331 @@
+@use '../../../styles/shared' as shared;
+
+// Uma coluna: cada filho ocupa a linha toda do grid do mm-page-shell.
+.accounts-page {
+  @include shared.mm-page-shell;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+}
+
+.accounts-page__title {
+  margin: 0;
+  color: var(--mm-color-text);
+}
+
+.card {
+  @include shared.mm-card-base;
+  padding: 1.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  color: var(--mm-color-text);
+}
+
+// FE-5 (D5): "Conexoes" recebe o foco (tabindex -1) depois de desconectar.
+#connections-title {
+  border-radius: 4px;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.loading-state,
+.empty-state,
+.list-error {
+  margin: 0 0 0.75rem;
+  color: var(--mm-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.list-error {
+  color: var(--mm-color-primary-dark);
+}
+
+.retry-button,
+.connection__sync,
+.connection__reconnect,
+.connection__disconnect,
+.connection__confirm-cancel {
+  @include shared.mm-pill-button-secondary;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+// --- Open Finance ---
+
+.of-off {
+  padding: 1rem 1.25rem;
+  border: 1px dashed var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  background: var(--mm-color-input-bg);
+}
+
+.of-off__title {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  color: var(--mm-color-text);
+}
+
+.of-off__text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--mm-color-text-muted);
+}
+
+.of-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.of-on__demo {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  // FE-5 (D2): accent puro fica abaixo de 4,5:1 como texto.
+  color: var(--mm-color-accent-text);
+}
+
+.of-on__connect,
+.connection__confirm-submit {
+  @include shared.mm-pill-button;
+  margin-top: 0;
+  min-height: 44px;
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+.connect-message,
+.connections__message,
+.connection__sync-message {
+  margin: 1rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--mm-color-income);
+}
+
+.connect-message--error,
+.connection__sync-message--error {
+  color: var(--mm-color-primary-dark);
+}
+
+.connections__message {
+  margin: 0 0 1rem;
+}
+
+// --- Conexoes ---
+
+.connections__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.connection {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  min-width: 0;
+}
+
+.connection__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.connection__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--mm-color-text);
+  overflow-wrap: anywhere;
+}
+
+.connection__status-slot {
+  flex-shrink: 0;
+}
+
+.connection__status {
+  @include shared.mm-type-pill;
+}
+
+.connection__status--ativa {
+  background: var(--mm-color-income-soft);
+  color: var(--mm-color-income);
+}
+
+.connection__status--acao-necessaria,
+.connection__status--erro {
+  background: var(--mm-color-expense-soft);
+  color: var(--mm-color-primary-dark);
+}
+
+.connection__status--pendente,
+.connection__status--atualizando {
+  background: var(--mm-color-input-bg);
+  color: var(--mm-color-accent);
+}
+
+.connection__message {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--mm-color-text);
+  overflow-wrap: anywhere;
+}
+
+.connection__message--alert {
+  color: var(--mm-color-primary-dark);
+}
+
+.connection__meta,
+.connection__accounts,
+.connection__provider-note {
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.connection__accounts {
+  color: var(--mm-color-text);
+}
+
+.connection__provider-note {
+  margin-top: 0.5rem;
+  color: var(--mm-color-primary-dark);
+}
+
+.connection__sync-message {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.connection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.connection__confirm {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--mm-radius-field);
+  background: var(--mm-color-expense-soft);
+}
+
+.connection__confirm-text {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+  color: var(--mm-color-text);
+}
+
+.connection__confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--mm-color-text);
+
+  input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--mm-color-primary);
+
+    &:focus-visible {
+      outline: 2px solid var(--mm-color-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.connection__confirm-help {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.connection__confirm-error {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--mm-color-primary-dark);
+}
+
+.connection__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 599px) {
+  .of-on__connect,
+  .connection__actions button,
+  .connection__confirm-actions button {
+    flex: 1 1 100%;
+  }
+}
+
+// --- FE-6: investimentos da conexao e aviso na desconexao ---
+
+.connection__investments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0.25rem 0;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text);
+}
+
+.connection__investments-link {
+  color: var(--mm-color-primary);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.connection__confirm-investments {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--mm-color-text);
+}

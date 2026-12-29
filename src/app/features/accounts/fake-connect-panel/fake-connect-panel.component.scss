@@ -1,0 +1,62 @@
+@use '../../../../styles/shared' as shared;
+
+.fake-panel {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  background: var(--mm-color-surface);
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  animation: fake-panel-enter 150ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes fake-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fake-panel__title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: var(--mm-color-text);
+}
+
+.fake-panel__banks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fake-panel__bank {
+  @include shared.mm-pill-button;
+  margin-top: 0;
+  min-height: 44px;
+}
+
+.fake-panel__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.fake-panel__cancel {
+  @include shared.mm-pill-button-secondary;
+  min-height: 44px;
+}
+
+@media (max-width: 599px) {
+  .fake-panel__bank,
+  .fake-panel__cancel {
+    width: 100%;
+  }
+}

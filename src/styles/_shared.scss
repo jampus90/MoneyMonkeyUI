@@ -125,3 +125,50 @@
     outline-offset: 2px;
   }
 }
+
+// UX-9: divisoria fina entre itens de lista (todos exceto o ultimo), no lugar do `gap`
+// da lista. Usado por Transacoes e Categorias.
+@mixin mm-list-divider($padding-block: 0.75rem) {
+  padding: $padding-block 0;
+  border-bottom: 1px solid var(--mm-color-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+// UX-9: badge em formato pill (ex. tipo da categoria). As cores ficam nos modificadores
+// de quem inclui o mixin.
+@mixin mm-type-pill {
+  display: inline-block;
+  border-radius: var(--mm-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.625rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+// UX-9: botao pill secundario (contorno), par do `mm-pill-button` (ex. "Cancelar").
+@mixin mm-pill-button-secondary {
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-pill);
+  background: transparent;
+  color: var(--mm-color-text-muted);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.875rem 1.5rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    color: var(--mm-color-text);
+    border-color: var(--mm-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary-dark);
+    outline-offset: 2px;
+  }
+}

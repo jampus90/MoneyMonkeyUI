@@ -1,0 +1,16 @@
+<ul class="category-bars">
+  @for (bar of bars(); track $index) {
+    <li class="category-bars__item">
+      <div class="category-bars__text">
+        <span class="category-bars__name">{{ bar.category.categoryName }}</span>
+        <span class="category-bars__values">
+          <span class="category-bars__value">{{ bar.category.value | currency: 'BRL' }}</span>
+          <span class="category-bars__percent">{{ bar.category.percentage | number: '1.1-1' }}%</span>
+        </span>
+      </div>
+      <div class="category-bars__track" aria-hidden="true">
+        <div class="category-bars__fill" [class]="bar.colorClass" [style.width.%]="bar.widthPercent"></div>
+      </div>
+    </li>
+  }
+</ul>

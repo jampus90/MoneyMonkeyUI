@@ -1,0 +1,376 @@
+<div class="investments-page">
+  <h1 class="investments-page__title">Investimentos</h1>
+  <app-accounts-tabs />
+
+  <!-- Avisos (D9/D10): so com net-worth carregado -->
+  @if (stale) {
+    <p class="investments-notice investments-notice--stale" role="status">
+      <span class="investments-notice__text">{{ stale.text }}</span>
+      @if (stale.showLink) {
+        <a class="investments-link" routerLink="/accounts">Ver conexões</a>
+      }
+    </p>
+  }
+  @if (nonBrl) {
+    <p class="investments-notice investments-notice--currency" role="status">{{ nonBrl }}</p>
+  }
+
+  <!-- Resumo -->
+  <section class="card investments-summary" aria-labelledby="investments-summary-title">
+    <h2 id="investments-summary-title" class="section-title">Resumo</h2>
+    @switch (list.status) {
+      @case ('loading') {
+        <p class="loading-state">Carregando...</p>
+      }
+      @case ('error') {
+        <!-- QA-07: o alerta fica so em Posicoes; aqui um texto curto, sem role. -->
+        <p class="investments-summary__unavailable">Não foi possível carregar o resumo.</p>
+      }
+      @case ('success') {
+        <dl class="investments-summary__list">
+          <div class="investments-summary__pair">
+            <dt>Saldo em investimentos</dt>
+            <dd class="investments-summary__total">{{ list.data.totalBalance | currency: 'BRL' }}</dd>
+          </div>
+          @if (aggregatedProfit) {
+            <div class="investments-summary__pair">
+              <dt>Lucro aproximado</dt>
+              <dd
+                class="investments-summary__profit"
+                [class.investments-summary__profit--positive]="aggregatedProfit.sign === 'positive'"
+                [class.investments-summary__profit--negative]="aggregatedProfit.sign === 'negative'"
+              >{{ aggregatedProfit.text }}</dd>
+            </div>
+          }
+        </dl>
+        @if (hasFilters) {
+          <p class="investments-caption">considerando os filtros selecionados</p>
+        }
+      }
+    }
+  </section>
+
+  <!-- Alocacao por tipo (D3: nao muda com os filtros) -->
+  <section class="card investments-allocation" aria-labelledby="investments-allocation-title">
+    <h2 id="investments-allocation-title" class="section-title">Alocação por tipo</h2>
+    @switch (netWorth.status) {
+      @case ('loading') {
+        <p class="loading-state">Carregando...</p>
+      }
+      @case ('error') {
+        <p class="list-error" role="alert">Não foi possível carregar a alocação.</p>
+        <button type="button" class="retry-button" (click)="reloadNetWorth()">Tentar novamente</button>
+      }
+      @case ('success') {
+        @if (netWorth.data.investmentAllocation.length === 0) {
+          <p class="empty-state">Nenhum investimento ativo para mostrar.</p>
+        } @else {
+          <p class="investments-caption investments-caption--top">Investimentos ativos, sem considerar os filtros.</p>
+          <app-allocation-bars [allocation]="netWorth.data.investmentAllocation" />
+        }
+      }
+    }
+  </section>
+
+  <!-- Posicoes -->
+  <section class="card investments-positions" aria-labelledby="investments-positions-title">
+    <h2 id="investments-positions-title" class="section-title">Posições</h2>
+
+    <div class="investments-filters">
+      <div class="investments-chips" role="group" aria-label="Filtrar por tipo">
+        <button
+          #allTypesChip
+          type="button"
+          class="investments-chip"
+          [attr.aria-pressed]="selectedType === null"
+          (click)="selectType(null)"
+        >Todos</button>
+        @for (type of types; track type) {
+          <button
+            type="button"
+            class="investments-chip"
+            [attr.aria-pressed]="selectedType === type"
+            (click)="selectType(type)"
+          >{{ typeLabels[type] }}</button>
+        }
+      </div>
+
+      <div class="investments-filters__row">
+        @if (connections && connections.length >= 2) {
+          <div class="investments-field">
+            <label for="investments-connection">Instituição</label>
+            <select id="investments-connection" [formControl]="connectionControl">
+              <option [ngValue]="null">Todas as instituições</option>
+              @for (connection of connections; track connection.bankConnectionId) {
+                <option [ngValue]="connection.bankConnectionId">{{ connection.institutionName }}</option>
+              }
+            </select>
+          </div>
+        }
+        <label class="investments-check">
+          <input type="checkbox" [checked]="includeClosed" (change)="onIncludeClosedChange($event)" />
+          Mostrar encerrados
+        </label>
+      </div>
+    </div>
+
+    @if (goneMessage) {
+      <p class="list-error" role="alert">{{ goneMessage }}</p>
+    }
+
+    @switch (list.status) {
+      @case ('loading') {
+        <p class="loading-state">Carregando...</p>
+      }
+      @case ('error') {
+        <p class="list-error" role="alert">Não foi possível carregar seus investimentos.</p>
+        <button type="button" class="retry-button" (click)="reloadList()">Tentar novamente</button>
+      }
+      @case ('success') {
+        <p class="investments-count" role="status">{{ countLabel(list.data.investmentResponses.length) }}</p>
+
+        @if (list.data.investmentResponses.length === 0) {
+          @switch (emptyKind) {
+            @case ('filtered') {
+              <p class="empty-state">Nenhum investimento com esses filtros.</p>
+              <button type="button" class="retry-button" (click)="clearFilters()">Limpar filtros</button>
+            }
+            @case ('off') {
+              <p class="empty-state">
+                O Open Finance ainda não está configurado nesta API. Quando estiver, os investimentos dos seus bancos
+                aparecerão aqui.
+              </p>
+            }
+            @case ('noConnections') {
+              <p class="empty-state">Nenhum banco conectado.</p>
+              <a class="investments-link" routerLink="/accounts">Conectar um banco em Contas</a>
+            }
+            @default {
+              <p class="empty-state">
+                Nenhum investimento encontrado nas suas conexões. Nem todo banco envia investimentos pelo Open Finance.
+              </p>
+            }
+          }
+        } @else {
+          @for (group of groups; track group.type) {
+            <section class="investments-group" [attr.aria-labelledby]="'investments-group-' + group.type">
+              <div class="investments-group__header">
+                <h3 class="investments-group__title" [id]="'investments-group-' + group.type">{{ group.label }}</h3>
+                @if (group.subtotal !== null) {
+                  <span class="investments-group__subtotal">{{ group.subtotal | currency: 'BRL' }}</span>
+                }
+              </div>
+
+              <ul class="investments-group__list">
+                @for (row of group.rows; track row.investment.investmentId) {
+                  @let item = row.investment;
+                  <li class="investment" [class.investment--closed]="row.closed">
+                    <div class="investment__header">
+                      <div class="investment__heading">
+                        <h4 class="investment__name">{{ item.name }}</h4>
+                        <p class="investment__meta">{{ row.meta }}</p>
+                      </div>
+                      @if (row.closed || row.foreign) {
+                        <span class="investment__pills">
+                          @if (row.closed) {
+                            <span class="investment__pill investment__pill--closed">Encerrado</span>
+                          }
+                          @if (row.foreign) {
+                            <span class="investment__pill investment__pill--currency">{{ item.currencyCode }} · fora do total</span>
+                          }
+                        </span>
+                      }
+                    </div>
+
+                    <dl class="investment__values">
+                      <div class="investment__pair">
+                        <dt>Saldo</dt>
+                        <dd class="investment__balance">{{ item.balance | currency: item.currencyCode }}</dd>
+                      </div>
+                      <div class="investment__pair">
+                        <dt>Aplicado</dt>
+                        <dd>
+                          @if (item.amountInvested != null) {
+                            {{ item.amountInvested | currency: item.currencyCode }}
+                          } @else {
+                            —
+                          }
+                        </dd>
+                      </div>
+                      <div class="investment__pair">
+                        <dt>Lucro aprox.</dt>
+                        <dd
+                          class="investment__profit"
+                          [class.investment__profit--positive]="row.profit.sign === 'positive'"
+                          [class.investment__profit--negative]="row.profit.sign === 'negative'"
+                        >{{ row.profit.text }}</dd>
+                      </div>
+                      <div class="investment__pair investment__pair--wide">
+                        <dt>Rentabilidade</dt>
+                        <dd>{{ row.returns }}</dd>
+                      </div>
+                      <!-- FE-7 (D1): renda variavel (FII, Acao, ETF); valores como vem da API (D3) -->
+                      @if (row.quote; as quote) {
+                        <div class="investment__pair">
+                          <dt>Quantidade</dt>
+                          <dd>{{ quote.quantity }}</dd>
+                        </div>
+                        <div class="investment__pair">
+                          <dt>Preço médio</dt>
+                          <dd>
+                            @if (item.averagePrice != null) {
+                              {{ item.averagePrice | currency: item.currencyCode }}
+                            } @else {
+                              —
+                            }
+                          </dd>
+                        </div>
+                        <div class="investment__pair">
+                          <dt>Cotação atual</dt>
+                          <dd>
+                            @if (item.unitValue != null) {
+                              {{ item.unitValue | currency: item.currencyCode : 'symbol' : '1.2-6' }}
+                              @if (quote.change; as change) {
+                                &ngsp;<span
+                                  class="investment__change"
+                                  [class.investment__change--positive]="change.sign === 'positive'"
+                                  [class.investment__change--negative]="change.sign === 'negative'"
+                                >{{ change.text }}</span>
+                              }
+                            } @else {
+                              —
+                            }
+                          </dd>
+                        </div>
+                      }
+                      @if (row.indexer) {
+                        <div class="investment__pair">
+                          <dt>Indexador</dt>
+                          <dd>{{ row.indexer }}</dd>
+                        </div>
+                      }
+                      @if (row.maturity; as maturity) {
+                        <div class="investment__pair">
+                          <dt>Vencimento</dt>
+                          <dd>
+                            @if (maturity.kind) {
+                              <span
+                                class="investment__maturity"
+                                [class.investment__maturity--soon]="maturity.kind === 'soon'"
+                                [class.investment__maturity--overdue]="maturity.kind === 'overdue'"
+                              >{{ maturity.text }}</span>
+                            } @else {
+                              {{ maturity.text }}
+                            }
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+
+                    <button
+                      type="button"
+                      class="investment__toggle"
+                      [attr.aria-label]="'Detalhes de ' + item.name"
+                      [attr.aria-expanded]="expanded.has(item.investmentId)"
+                      [attr.aria-controls]="'investment-detail-' + item.investmentId"
+                      (click)="toggleDetails(item)"
+                    >Detalhes</button>
+
+                    @if (expanded.has(item.investmentId)) {
+                      <div class="investment__detail" [id]="'investment-detail-' + item.investmentId">
+                        <dl class="investment__values investment__values--detail">
+                          @if (item.code) {
+                            <div class="investment__pair"><dt>Código</dt><dd>{{ item.code }}</dd></div>
+                          }
+                          @if (item.issuer) {
+                            <div class="investment__pair"><dt>Emissor</dt><dd>{{ item.issuer }}</dd></div>
+                          }
+                          <!-- FE-7 (D2): FII/Acao/ETF ja mostram quantidade, cotacao e preco medio na linha -->
+                          @if (!row.quote) {
+                            @if (item.quantity != null) {
+                              <div class="investment__pair"><dt>Quantidade</dt><dd>{{ item.quantity | number: '1.0-6' }}</dd></div>
+                            }
+                            @if (item.unitValue != null) {
+                              <div class="investment__pair">
+                                <dt>Valor da cota</dt>
+                                <dd>{{ item.unitValue | currency: item.currencyCode : 'symbol' : '1.2-6' }}</dd>
+                              </div>
+                            }
+                            @if (item.averagePrice != null) {
+                              <div class="investment__pair">
+                                <dt>Preço médio</dt>
+                                <dd>{{ item.averagePrice | currency: item.currencyCode }}</dd>
+                              </div>
+                            }
+                          }
+                          @if (item.purchaseDate) {
+                            <div class="investment__pair">
+                              <dt>Data da aplicação</dt>
+                              <dd>{{ formatLocalDate(item.purchaseDate) }}</dd>
+                            </div>
+                          }
+                          @if (item.maturityDate) {
+                            <div class="investment__pair">
+                              <dt>Vencimento</dt>
+                              <dd>{{ formatLocalDate(item.maturityDate) }}</dd>
+                            </div>
+                          }
+                        </dl>
+                        <p class="investment__updated">Atualizado em {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+
+                        <h5 class="investment__transactions-title">Movimentações</h5>
+                        @if (transactions.get(item.investmentId); as txState) {
+                          @switch (txState.status) {
+                            @case ('loading') {
+                              <p class="loading-state">Carregando...</p>
+                            }
+                            @case ('error') {
+                              <p class="list-error" role="alert">Não foi possível carregar as movimentações.</p>
+                              <button type="button" class="retry-button" (click)="loadTransactions(item.investmentId)">
+                                Tentar novamente
+                              </button>
+                            }
+                            @case ('success') {
+                              @if (txState.data.length === 0) {
+                                <p class="empty-state">
+                                  Nenhuma movimentação importada. O app recebe só as movimentações recentes informadas pelo
+                                  banco.
+                                </p>
+                              } @else {
+                                <ul class="investment__transactions">
+                                  @for (tx of txState.data; track tx.investmentTransactionId) {
+                                    <li class="investment__transaction">
+                                      <span class="investment__transaction-date">{{ formatLocalDate(tx.date) }}</span>&ngsp;
+                                      <span class="investment__transaction-type">{{ transactionTypeLabels[tx.type] }}</span>&ngsp;
+                                      <span class="investment__transaction-description">{{ tx.description }}</span>&ngsp;
+                                      <span class="investment__transaction-amount">
+                                        {{ tx.amount | currency: item.currencyCode }}
+                                        @if (tx.quantity != null) {
+                                          · {{ tx.quantity | number: '1.0-6' }} {{ quantityLabel(tx.quantity) }}
+                                        }
+                                      </span>
+                                    </li>
+                                  }
+                                </ul>
+                              }
+                            }
+                          }
+                        }
+                      </div>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
+      }
+    }
+  </section>
+
+  <p class="investments-footer">
+    Valores informados pelo seu banco via Open Finance. Rentabilidade calculada pela instituição; lucro aproximado =
+    saldo − valor aplicado; preço médio = valor aplicado ÷ quantidade, e a variação compara a cotação atual com o preço
+    médio.
+  </p>
+</div>

@@ -5,7 +5,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { TransactionService } from './transaction.service';
 import { TransactionRequest, TransactionResponse, TransactionResponseList } from '../models/transaction.model';
-import { PaymentMethod, TransactionType } from '../models/enums.model';
+import { PaymentMethod, TransactionSource, TransactionType } from '../models/enums.model';
 
 describe('TransactionService', () => {
   let service: TransactionService;
@@ -15,7 +15,9 @@ describe('TransactionService', () => {
     transactionId: 1,
     transactionName: 'Salário',
     value: 5000,
-    type: TransactionType.Entrada
+    type: TransactionType.Entrada,
+    source: TransactionSource.Manual,
+    isInternalTransfer: false
   };
 
   beforeEach(() => {
@@ -40,6 +42,61 @@ describe('TransactionService', () => {
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/transaction`);
     expect(req.request.method).toBe('GET');
     req.flush(responseList);
+  });
+
+  it('FE-4 criterio 2: getAll sem argumento faz GET sem nenhum query param', () => {
+    service.getAll().subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/transaction`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.urlWithParams).toBe(`${environment.apiBaseUrl}/api/transaction`);
+    req.flush({ transactionResponses: [] });
+  });
+
+  it('FE-4 criterio 3: getAll com filtro envia from/to/type/source, inclusive os zeros', () => {
+    service
+      .getAll({ from: '2026-12-01', to: '2026-12-31', type: TransactionType.Entrada, source: TransactionSource.Manual })
+      .subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/transaction`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.urlWithParams).toBe(
+      `${environment.apiBaseUrl}/api/transaction?from=2026-12-01&to=2026-12-31&type=0&source=0`
+    );
+    req.flush({ transactionResponses: [] });
+  });
+
+  it('FE-4 criterio 3: getAll com filtro envia categoryId, bankAccountId, type=1 e source=1', () => {
+    service
+      .getAll({ categoryId: 3, bankAccountId: 9, type: TransactionType.Saida, source: TransactionSource.OpenFinance })
+      .subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/transaction`);
+    const params = req.request.params;
+    expect(params.keys().sort()).toEqual(['bankAccountId', 'categoryId', 'source', 'type']);
+    expect(params.get('categoryId')).toBe('3');
+    expect(params.get('bankAccountId')).toBe('9');
+    expect(params.get('type')).toBe('1');
+    expect(params.get('source')).toBe('1');
+    req.flush({ transactionResponses: [] });
+  });
+
+  it('FE-4 criterio 3: campos undefined ou null nao aparecem na URL', () => {
+    service
+      .getAll({
+        from: '2026-12-01',
+        to: undefined,
+        type: null as unknown as TransactionType,
+        categoryId: undefined,
+        source: null as unknown as TransactionSource,
+        bankAccountId: undefined
+      })
+      .subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/transaction`);
+    expect(req.request.urlWithParams).toBe(`${environment.apiBaseUrl}/api/transaction?from=2026-12-01`);
+    req.flush({ transactionResponses: [] });
   });
 
   it('criterio 2: getAll retorna TransactionResponseList vazio (estado vazio)', () => {

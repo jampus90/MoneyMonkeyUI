@@ -16,6 +16,8 @@ export class AppComponent {
   private readonly router = inject(Router);
 
   get showNav(): boolean {
-    return !HIDDEN_NAV_ROUTES.includes(this.router.url);
+    // FE-1 criterio 22: compara so o caminho (sem query string nem fragmento).
+    const path = this.router.url.split(/[?#]/)[0];
+    return !HIDDEN_NAV_ROUTES.includes(path);
   }
 }

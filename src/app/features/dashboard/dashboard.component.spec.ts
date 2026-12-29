@@ -9,12 +9,13 @@ import { of, throwError, Subject } from 'rxjs';
 import { DashboardComponent } from './dashboard.component';
 import { AuthService } from '../../core/services/auth.service';
 import { TransactionService } from '../../core/services/transaction.service';
-import { CreditCardService } from '../../core/services/credit-card.service';
+import { ReportService } from '../../core/services/report.service';
+import { BankAccountService } from '../../core/services/bank-account.service';
 import { CategoryService } from '../../core/services/category.service';
 import { TransactionResponse } from '../../core/models/transaction.model';
-import { CreditCardResponse } from '../../core/models/credit-card.model';
+import { MonthlySummaryResponse } from '../../core/models/report.model';
 import { CategoryResponse } from '../../core/models/category.model';
-import { TransactionType } from '../../core/models/enums.model';
+import { TransactionSource, TransactionType } from '../../core/models/enums.model';
 
 registerLocaleData(localePt);
 
@@ -23,7 +24,8 @@ describe('DashboardComponent', () => {
   let component: DashboardComponent;
   let authServiceSpy: jasmine.SpyObj<AuthService>;
   let transactionServiceSpy: jasmine.SpyObj<TransactionService>;
-  let creditCardServiceSpy: jasmine.SpyObj<CreditCardService>;
+  let reportServiceSpy: jasmine.SpyObj<ReportService>;
+  let bankAccountServiceSpy: jasmine.SpyObj<BankAccountService>;
   let categoryServiceSpy: jasmine.SpyObj<CategoryService>;
 
   const entradaTx = (overrides: Partial<TransactionResponse> = {}): TransactionResponse => ({
@@ -31,6 +33,8 @@ describe('DashboardComponent', () => {
     transactionName: 'Salário',
     value: 500,
     type: TransactionType.Entrada,
+    source: TransactionSource.Manual,
+    isInternalTransfer: false,
     ...overrides
   });
 
@@ -39,15 +43,13 @@ describe('DashboardComponent', () => {
     transactionName: 'Mercado',
     value: 120,
     type: TransactionType.Saida,
+    source: TransactionSource.Manual,
+    isInternalTransfer: false,
     ...overrides
   });
 
   function setupTransactions(list: TransactionResponse[]) {
     transactionServiceSpy.getAll.and.returnValue(of({ transactionResponses: list }));
-  }
-
-  function setupCreditCards(list: CreditCardResponse[]) {
-    creditCardServiceSpy.getAll.and.returnValue(of({ creditCardResponses: list }));
   }
 
   function setupCategories(list: CategoryResponse[]) {
@@ -61,8 +63,46 @@ describe('DashboardComponent', () => {
     transactionServiceSpy = jasmine.createSpyObj('TransactionService', ['getAll']);
     transactionServiceSpy.getAll.and.returnValue(of({ transactionResponses: [] }));
 
-    creditCardServiceSpy = jasmine.createSpyObj('CreditCardService', ['getAll']);
-    creditCardServiceSpy.getAll.and.returnValue(of({ creditCardResponses: [] }));
+    // FE-4: o Painel passa a usar /api/report/* e /api/accounts (D6/D7); sem /api/creditcard.
+    const emptySummary: MonthlySummaryResponse = {
+      month: 12,
+      year: 2026,
+      totalIncome: 0,
+      totalExpense: 0,
+      creditCardExpense: 0,
+      balance: 0,
+      accumulatedBalance: 0,
+      transactionCount: 0,
+      previousMonth: { month: 11, year: 2026, totalIncome: 0, totalExpense: 0, creditCardExpense: 0, balance: 0, transactionCount: 0 }
+    };
+    reportServiceSpy = jasmine.createSpyObj('ReportService', [
+      'getMonthlySummary',
+      'getSpendingByCategory',
+      'getCreditCardCommitment',
+      'getNetWorth'
+    ]);
+    reportServiceSpy.getMonthlySummary.and.returnValue(of(emptySummary));
+    reportServiceSpy.getSpendingByCategory.and.returnValue(
+      of({ from: '2026-12-01', to: '2026-12-31', type: TransactionType.Saida, totalValue: 0, categories: [] })
+    );
+    reportServiceSpy.getCreditCardCommitment.and.returnValue(
+      of({ fromMonth: 12, fromYear: 2026, totalValue: 0, cards: [], months: [] })
+    );
+    // FE-6 (ajuste pos-implementacao): o Painel tambem pede o patrimonio ao abrir.
+    reportServiceSpy.getNetWorth.and.returnValue(
+      of({
+        netWorth: 0,
+        accountsBalance: 0,
+        investmentsBalance: 0,
+        creditCardBalance: 0,
+        investmentAllocation: [],
+        excludedNonBrlCount: 0,
+        staleConnectionCount: 0,
+        oldestUpdatedAt: null
+      })
+    );
+    bankAccountServiceSpy = jasmine.createSpyObj('BankAccountService', ['getAll']);
+    bankAccountServiceSpy.getAll.and.returnValue(of({ bankAccountResponses: [], totalBalance: 0, creditCardBalance: 0 }));
 
     categoryServiceSpy = jasmine.createSpyObj('CategoryService', ['getAll']);
     categoryServiceSpy.getAll.and.returnValue(of({ categoryResponses: [] }));
@@ -73,14 +113,22 @@ describe('DashboardComponent', () => {
         provideRouter([]),
         { provide: AuthService, useValue: authServiceSpy },
         { provide: TransactionService, useValue: transactionServiceSpy },
-        { provide: CreditCardService, useValue: creditCardServiceSpy },
+        { provide: ReportService, useValue: reportServiceSpy },
+        { provide: BankAccountService, useValue: bankAccountServiceSpy },
         { provide: CategoryService, useValue: categoryServiceSpy },
         { provide: LOCALE_ID, useValue: 'pt-BR' }
       ]
     }).compileComponents();
 
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 28));
+
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    jasmine.clock().uninstall();
   });
 
   it('deve criar o componente', () => {
@@ -88,153 +136,47 @@ describe('DashboardComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  // --- Saudação (criterios 5, 6, 7) ---
+  // ===================== UX-7 =====================
+  // Data do navegador fixada em 28/12/2026 (segunda-feira) via jasmine.clock() no beforeEach.
 
-  it('criterio 5: saudacao com nome quando AuthService.getFirstName() esta disponivel', () => {
+  // CurrencyPipe usa espaco nao separavel (U+00A0) entre "R$" e o valor.
+  function norm(text: string | null | undefined): string {
+    return (text ?? '').replace(/\s+/g, ' ');
+  }
+
+  function el(selector: string): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(selector);
+  }
+
+  // --- Data e saudação (UX-7 crit. 1-3) ---
+
+  it('UX-7 crit. 1: data em minusculas, sem capitalizacao por palavra', () => {
+    fixture.detectChanges();
+
+    const date = el('.dashboard-hero__date')!;
+    expect(date.textContent?.trim()).toBe('segunda-feira, 28 de dezembro de 2026');
+    expect(getComputedStyle(date).textTransform).toBe('none');
+  });
+
+  it('UX-7 crit. 2: saudacao e data na mesma linha do heroi', () => {
     authServiceSpy.getFirstName.and.returnValue('Ana');
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-greeting__hello')?.textContent).toContain('Olá, Ana');
+    const line = el('.dashboard-hero__line')!;
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('Olá, Ana — segunda-feira, 28 de dezembro de 2026');
   });
 
-  it('criterio 6: fallback de saudacao sem nome quando AuthService.getFirstName() retorna null', () => {
+  it('UX-7 crit. 3: fallback sem nome exibe saudacao generica seguida da data, sem erro', () => {
     authServiceSpy.getFirstName.and.returnValue(null);
-
     expect(() => fixture.detectChanges()).not.toThrow();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-greeting__hello')?.textContent?.trim()).toBe('Olá!');
+    const line = el('.dashboard-hero__line')!.textContent?.replace(/\s+/g, ' ').trim();
+    expect(line).toBe('Olá — segunda-feira, 28 de dezembro de 2026');
   });
 
-  it('criterio 7: dia da semana e data completa exibidos em pt-BR, sem chamada de API', () => {
-    fixture.detectChanges();
-
-    const expected = new Intl.DateTimeFormat('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    }).format(new Date());
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-greeting__date')?.textContent).toContain(expected);
-  });
-
-  // --- Saldo total (criterios 9-12) ---
-
-  it('criterio 9: saldo total e a soma de Entrada menos Saida de todas as transacoes retornadas', () => {
-    setupTransactions([entradaTx({ value: 500 }), saidaTx({ value: 120 })]);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-balance__value')?.textContent).toContain('380,00');
-  });
-
-  it('criterio 10: loading do saldo exibe indicador de carregamento sem exibir valor prematuro', () => {
-    const subject = new Subject<{ transactionResponses: TransactionResponse[] }>();
-    transactionServiceSpy.getAll.and.returnValue(subject);
-
-    fixture.detectChanges();
-
-    expect(component.isLoadingTransactions).toBeTrue();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-balance .loading-state')).toBeTruthy();
-    expect(compiled.querySelector('.dashboard-balance__value')).toBeFalsy();
-  });
-
-  it('criterio 11: erro ao carregar GET /api/transaction exibe mensagem de erro no saldo sem bloquear outras secoes', () => {
-    transactionServiceSpy.getAll.and.returnValue(
-      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }))
-    );
-    setupCreditCards([{ creditCardId: 1, name: 'Nubank', brand: 0, lastFourDigits: '1234', closingDay: 1, dueDay: 10, creditLimit: 1000 } as CreditCardResponse]);
-
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(component.transactionsError).toBeTruthy();
-    expect(compiled.querySelector('.dashboard-balance .loading-state')).toBeFalsy();
-    expect(compiled.querySelector('.dashboard-balance__value')).toBeFalsy();
-
-    // Cartões continua funcionando de forma independente
-    expect(component.cardsError).toBeNull();
-    expect(compiled.querySelector('.dashboard-cards__count')?.textContent).toContain('1');
-  });
-
-  it('criterio 12: lista de transacoes vazia exibe saldo R$ 0,00 sem erro', () => {
-    setupTransactions([]);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(component.transactionsError).toBeNull();
-    expect(compiled.querySelector('.dashboard-balance__value')?.textContent).toContain('0,00');
-  });
-
-  // --- Card "Cartões" (criterios 13-17) ---
-
-  it('criterio 13: card de cartoes exibe quantidade e soma de creditLimit', () => {
-    setupCreditCards([
-      { creditCardId: 1, name: 'A', brand: 0, lastFourDigits: '1111', closingDay: 1, dueDay: 10, creditLimit: 1000 } as CreditCardResponse,
-      { creditCardId: 2, name: 'B', brand: 0, lastFourDigits: '2222', closingDay: 1, dueDay: 10, creditLimit: 2500 } as CreditCardResponse
-    ]);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-cards__count')?.textContent).toContain('2');
-    expect(compiled.querySelector('.dashboard-cards__limit')?.textContent).toContain('3.500,00');
-  });
-
-  it('criterio 14: cartao sem creditLimit conta na quantidade mas nao na soma', () => {
-    setupCreditCards([
-      { creditCardId: 1, name: 'A', brand: 0, lastFourDigits: '1111', closingDay: 1, dueDay: 10, creditLimit: 1000 } as CreditCardResponse,
-      { creditCardId: 2, name: 'B', brand: 0, lastFourDigits: '2222', closingDay: 1, dueDay: 10 } as CreditCardResponse
-    ]);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-cards__count')?.textContent).toContain('2');
-    expect(compiled.querySelector('.dashboard-cards__limit')?.textContent).toContain('1.000,00');
-  });
-
-  it('criterio 15: loading do card de cartoes independente das outras secoes', () => {
-    const subject = new Subject<{ creditCardResponses: CreditCardResponse[] }>();
-    creditCardServiceSpy.getAll.and.returnValue(subject);
-    setupTransactions([entradaTx()]);
-
-    fixture.detectChanges();
-
-    expect(component.isLoadingCards).toBeTrue();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-cards .loading-state')).toBeTruthy();
-    // saldo ja carregou, nao fica preso no loading do card de cartoes
-    expect(compiled.querySelector('.dashboard-balance__value')).toBeTruthy();
-  });
-
-  it('criterio 16: erro ao carregar GET /api/creditcard exibe mensagem de erro no card sem bloquear saldo/recentes', () => {
-    creditCardServiceSpy.getAll.and.returnValue(
-      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }))
-    );
-    setupTransactions([entradaTx()]);
-
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(component.cardsError).toBeTruthy();
-    expect(compiled.querySelector('.dashboard-cards .loading-state')).toBeFalsy();
-    expect(compiled.querySelector('.dashboard-cards__count')).toBeFalsy();
-    expect(component.transactionsError).toBeNull();
-    expect(compiled.querySelector('.dashboard-balance__value')).toBeTruthy();
-  });
-
-  it('criterio 17: nenhum cartao cadastrado exibe quantidade 0 e soma R$ 0,00 sem erro', () => {
-    setupCreditCards([]);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(component.cardsError).toBeNull();
-    expect(compiled.querySelector('.dashboard-cards__count')?.textContent).toContain('0');
-    expect(compiled.querySelector('.dashboard-cards__limit')?.textContent).toContain('0,00');
-  });
+  // FE-4 (D6/D7): os testes do heroi "saldo total" (UX-7 crit. 4-6, MVP-7 crit. 12), dos
+  // mini-cards calculados no navegador e do mini-card Cartoes (UX-7 crit. 7-17, UX-10 crit.
+  // 21-24) foram substituidos pelos de dashboard.component.fe4.spec.ts (criterios 26-39).
 
   // --- Transações recentes (criterios 18-26) ---
 
@@ -269,7 +211,8 @@ describe('DashboardComponent', () => {
     expect(rows.length).toBe(5);
   });
 
-  it('criterio 19: transacoes sem transactionDate sao excluidas dos recentes mas somadas no saldo', () => {
+  // FE-4 (D6): o saldo do heroi vem da API; so a exclusao dos recentes continua valendo.
+  it('criterio 19 (atualizado FE-4): transacoes sem transactionDate sao excluidas da lista do mes', () => {
     setupTransactions([
       entradaTx({ transactionId: 1, transactionName: 'Com data', value: 100, transactionDate: '2026-08-01' }),
       entradaTx({ transactionId: 2, transactionName: 'Sem data', value: 50 })
@@ -277,9 +220,6 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(component.recentTransactions.map((t: TransactionResponse) => t.transactionName)).toEqual(['Com data']);
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.dashboard-balance__value')?.textContent).toContain('150,00');
   });
 
   it('criterio 20: menos de 5 transacoes elegiveis exibe todas sem preenchimento artificial', () => {
@@ -332,29 +272,28 @@ describe('DashboardComponent', () => {
     expect(link?.getAttribute('href')).toBe('/transactions');
   });
 
-  it('criterio 24: loading da secao Transações recentes independente das outras', () => {
+  // FE-4 (D7): o mini-card Cartoes saiu; a independencia e verificada contra o resumo do mes.
+  it('criterio 24 (atualizado FE-4): loading da secao de transacoes independente das outras', () => {
     const subject = new Subject<{ transactionResponses: TransactionResponse[] }>();
     transactionServiceSpy.getAll.and.returnValue(subject);
-    setupCreditCards([]);
 
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.dashboard-recent .loading-state')).toBeTruthy();
-    expect(compiled.querySelector('.dashboard-cards__count')).toBeTruthy();
+    expect(compiled.querySelector('.dashboard-summary__card--entradas .dashboard-summary__value')).toBeTruthy();
   });
 
-  it('criterio 25: erro ao carregar transacoes recentes exibe mensagem de erro sem bloquear card de cartoes', () => {
+  it('criterio 25 (atualizado FE-4): erro ao carregar transacoes exibe mensagem de erro sem bloquear o resumo', () => {
     transactionServiceSpy.getAll.and.returnValue(
       throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }))
     );
-    setupCreditCards([]);
 
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.dashboard-recent__error')).toBeTruthy();
-    expect(compiled.querySelector('.dashboard-cards__count')).toBeTruthy();
+    expect(compiled.querySelector('.dashboard-summary__card--entradas .dashboard-summary__value')).toBeTruthy();
   });
 
   it('criterio 26: nenhuma transacao cadastrada exibe estado vazio sem quebrar o link "ver todas"', () => {
@@ -364,20 +303,83 @@ describe('DashboardComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const emptyState = compiled.querySelector('.dashboard-recent .empty-state');
     expect(emptyState).toBeTruthy();
-    expect(emptyState?.textContent).toContain('Nenhuma transação recente');
+    // FE-4 (criterio 38): o vazio cita o mes selecionado.
+    expect(emptyState?.textContent).toContain('Nenhuma transação em dezembro de 2026.');
 
     const link = compiled.querySelector('a.dashboard-recent__link');
     expect(link).toBeTruthy();
     expect(link?.getAttribute('href')).toBe('/transactions');
   });
 
+  // --- Transações recentes: sinal, cor, marcador, divisórias (UX-7 crit. 19-22) ---
+
+  function recentItems(): HTMLElement[] {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.dashboard-recent__item'));
+  }
+
+  it('UX-7 crit. 19: valores com sinal (+ / U+2212) e cor por tipo', () => {
+    setupTransactions([
+      entradaTx({ transactionId: 1, value: 6200, transactionDate: '2026-12-05' }),
+      saidaTx({ transactionId: 2, value: 187.4, transactionDate: '2026-12-04' })
+    ]);
+    fixture.detectChanges();
+
+    const [entrada, saida] = recentItems().map((i) => i.querySelector('.dashboard-recent__value') as HTMLElement);
+    expect(entrada.textContent?.replace(/\s+/g, ' ').trim()).toBe('+ R$ 6.200,00');
+    expect(saida.textContent?.replace(/\s+/g, ' ').trim()).toBe('\u2212 R$ 187,40');
+    expect(entrada.classList).toContain('dashboard-recent__value--positive');
+    expect(getComputedStyle(entrada).color).toBe('rgb(75, 107, 48)');
+    expect(saida.classList).toContain('dashboard-recent__value--negative');
+  });
+
+  it('UX-7 crit. 20: marcador circular aria-hidden por tipo', () => {
+    setupTransactions([
+      entradaTx({ transactionId: 1, value: 6200, transactionDate: '2026-12-05' }),
+      saidaTx({ transactionId: 2, value: 187.4, transactionDate: '2026-12-04' })
+    ]);
+    fixture.detectChanges();
+
+    const [entrada, saida] = recentItems().map((i) => i.querySelector('.dashboard-recent__marker') as HTMLElement);
+    expect(entrada.getAttribute('aria-hidden')).toBe('true');
+    expect(saida.getAttribute('aria-hidden')).toBe('true');
+    expect(entrada.classList).toContain('dashboard-recent__marker--entrada');
+    expect(saida.classList).toContain('dashboard-recent__marker--saida');
+    expect(getComputedStyle(entrada).backgroundColor).toBe('rgb(220, 235, 200)');
+    expect(getComputedStyle(saida).backgroundColor).toBe('rgb(246, 225, 218)');
+  });
+
+  it('UX-7 crit. 21: linha secundaria "categoria · dd/MM" ou so "dd/MM" sem categoria', () => {
+    setupCategories([{ categoryId: 3, name: 'Alimentação', type: TransactionType.Saida }]);
+    setupTransactions([
+      saidaTx({ transactionId: 1, categoryId: 3, transactionDate: '2026-12-03' }),
+      entradaTx({ transactionId: 2, transactionDate: '2026-12-02' })
+    ]);
+    fixture.detectChanges();
+
+    const metas = recentItems().map((i) => i.querySelector('.dashboard-recent__meta')?.textContent?.replace(/\s+/g, ' ').trim());
+    expect(metas).toEqual(['Alimentação · 03/12', '02/12']);
+  });
+
+  it('UX-7 crit. 22: divisoria em todos os itens exceto o ultimo', () => {
+    setupTransactions([
+      entradaTx({ transactionId: 1, transactionDate: '2026-12-03' }),
+      entradaTx({ transactionId: 2, transactionDate: '2026-12-02' }),
+      entradaTx({ transactionId: 3, transactionDate: '2026-12-01' })
+    ]);
+    fixture.detectChanges();
+
+    const styles = recentItems().map((i) => getComputedStyle(i).borderBottomStyle);
+    expect(styles).toEqual(['solid', 'solid', 'none']);
+  });
+
   // --- Casos de borda: chamadas proprias, tipos numericos ---
 
-  it('caso de borda: as tres chamadas sao proprias do componente, cada uma feita uma unica vez', () => {
+  it('caso de borda (atualizado FE-4): as chamadas sao proprias do componente, cada uma feita uma unica vez', () => {
     fixture.detectChanges();
 
     expect(transactionServiceSpy.getAll).toHaveBeenCalledTimes(1);
-    expect(creditCardServiceSpy.getAll).toHaveBeenCalledTimes(1);
+    expect(reportServiceSpy.getMonthlySummary).toHaveBeenCalledTimes(1);
+    expect(bankAccountServiceSpy.getAll).toHaveBeenCalledTimes(1);
     expect(categoryServiceSpy.getAll).toHaveBeenCalledTimes(1);
   });
 
@@ -388,6 +390,5 @@ describe('DashboardComponent', () => {
 
     expect(typeof component.transactions[0].categoryId).toBe('number');
     expect(typeof component.transactions[0].type).toBe('number');
-    expect(component.saldoTotal).toBe(-50);
   });
 });

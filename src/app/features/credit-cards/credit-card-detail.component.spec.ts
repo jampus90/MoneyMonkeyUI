@@ -113,6 +113,20 @@ describe('CreditCardDetailComponent', () => {
     );
   }
 
+  function newPurchaseButton(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.invoice__new-purchase');
+  }
+
+  function purchasePanel(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.purchase-form');
+  }
+
+  // UX-11: o formulario e sob demanda; abre pelo botao do cabecalho.
+  function openPurchasePanel(): void {
+    newPurchaseButton().click();
+    fixture.detectChanges();
+  }
+
   function fillPurchaseForm(overrides: {
     description?: string;
     totalValue?: string;
@@ -130,6 +144,9 @@ describe('CreditCardDetailComponent', () => {
       isSubscription = false
     } = overrides;
 
+    if (!purchasePanel()) {
+      openPurchasePanel();
+    }
     component.form.controls.description.setValue(description);
     component.form.controls.totalValue.setValue(totalValue);
     component.form.controls.purchaseDate.setValue(purchaseDate);
@@ -474,6 +491,7 @@ describe('CreditCardDetailComponent', () => {
   it('caso de borda: select de categoria oferece "Nenhuma" como opcao padrao (null) e demais opcoes com categoryId numerico', () => {
     setupWithCategories([alimentacaoCategory]);
     setupWithInvoice({ ...augustInvoice, installments: [] });
+    openPurchasePanel();
 
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#purchase-category');
     expect(select).toBeTruthy();
@@ -560,23 +578,17 @@ describe('CreditCardDetailComponent', () => {
     expect(rows[1]).toContain('39,90');
   });
 
-  it('UX-6 criterio 8: invoiceMonth/invoiceYear permanecem sem formatacao de data (fora de escopo)', () => {
-    setupWithInvoice(augustInvoice);
-
-    const summaryText = fixture.nativeElement.querySelector('.invoice__summary').textContent as string;
-    expect(summaryText).toContain('8/2026');
-  });
 
   // --- UX-6: hierarquia tabular das parcelas (achado #4) ---
 
-  it('UX-6 criterio 9: cabecalho de colunas precede a lista, com os 4 rotulos na ordem esperada, quando ha parcelas', () => {
+  it('UX-6 criterio 9 / UX-8 criterio 22: cabecalho de colunas precede a lista, com os 4 rotulos na nova ordem (Valor por ultimo)', () => {
     setupWithInvoice(augustInvoice);
 
     const header = fixture.nativeElement.querySelector('.installment-list__header');
     expect(header).toBeTruthy();
 
     const labels = Array.from(header.querySelectorAll('span') as NodeListOf<HTMLElement>).map((s) => s.textContent?.trim());
-    expect(labels).toEqual(['Descrição', 'Parcela', 'Valor', 'Data']);
+    expect(labels).toEqual(['Descrição', 'Parcela', 'Data', 'Valor']);
 
     const list = fixture.nativeElement.querySelector('.installment-list');
     expect(header.nextElementSibling).toBe(list);
@@ -611,5 +623,381 @@ describe('CreditCardDetailComponent', () => {
 
     const nav: HTMLElement = fixture.nativeElement.querySelector('.invoice__nav');
     expect(getComputedStyle(nav).flexWrap).toBe('wrap');
+  });
+
+  // --- UX-8: resumo da fatura com hierarquia ---
+
+  function el(selector: string): HTMLElement {
+    return fixture.nativeElement.querySelector(selector);
+  }
+
+  function fontSizePx(selector: string): number {
+    return parseFloat(getComputedStyle(el(selector)).fontSize);
+  }
+
+  it('UX-8 criterio 12: .invoice__month exibe "Dezembro de 2026" entre os botoes dentro de .invoice__nav, sem "Mês/Ano:"', () => {
+    setupWithInvoice({ ...augustInvoice, invoiceMonth: 12, invoiceYear: 2026 });
+
+    const nav = el('.invoice__nav');
+    const month = el('.invoice__month');
+    expect(month.textContent?.trim()).toBe('Dezembro de 2026');
+    expect(month.parentElement).toBe(nav);
+
+    const navChildren = Array.from(nav.children);
+    const prev = nav.querySelector('.invoice-nav__prev')!;
+    const next = nav.querySelector('.invoice-nav__next')!;
+    expect(prev.textContent).toContain('Mês anterior');
+    expect(next.textContent).toContain('Próximo mês');
+    expect(navChildren.indexOf(prev)).toBeLessThan(navChildren.indexOf(month));
+    expect(navChildren.indexOf(month)).toBeLessThan(navChildren.indexOf(next));
+
+    expect(fixture.nativeElement.textContent).not.toContain('Mês/Ano:');
+  });
+
+  it('UX-8 criterio 13: nomes dos 12 meses por extenso', () => {
+    const expected = [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+    ];
+    setupWithInvoice({ ...augustInvoice, invoiceMonth: 1, invoiceYear: 2027 });
+
+    expected.forEach((name, i) => {
+      component.invoice = { ...augustInvoice, invoiceMonth: i + 1, invoiceYear: 2027 };
+      fixture.detectChanges();
+      expect(el('.invoice__month').textContent?.trim()).toBe(`${name} de 2027`);
+    });
+  });
+
+  it('UX-8 caso de borda: invoiceMonth fora de 1-12 exibe fallback "{mes}/{ano}" sem erro', () => {
+    setupWithInvoice({ ...augustInvoice, invoiceMonth: 13, invoiceYear: 2027 });
+
+    expect(el('.invoice__month').textContent?.trim()).toBe('13/2027');
+  });
+
+  it('UX-8 criterio 14: Próximo mês chama getInvoice(id, 1, 2027) e atualiza o rotulo para "Janeiro de 2027"', () => {
+    setupWithInvoice({ ...augustInvoice, invoiceMonth: 12, invoiceYear: 2026 });
+    creditCardServiceSpy.getInvoice.and.returnValue(of({ ...augustInvoice, invoiceMonth: 1, invoiceYear: 2027 }));
+
+    (el('.invoice-nav__next') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(creditCardServiceSpy.getInvoice).toHaveBeenCalledWith(1, 1, 2027);
+    expect(el('.invoice__month').textContent?.trim()).toBe('Janeiro de 2027');
+  });
+
+  it('UX-8 criterio 15: total em destaque com rotulo "Total da fatura", maior fonte da secao e peso 700', () => {
+    creditCardServiceSpy.getAll.and.returnValue(of({ creditCardResponses: [visaCard] } as CreditCardResponseList));
+    setupWithInvoice({ ...augustInvoice, totalValue: 1240.75 });
+
+    const summary = el('.invoice__summary');
+    const total = el('.invoice__total');
+    expect(total.textContent?.replace(/\u00a0/g, ' ').trim()).toBe('R$ 1.240,75');
+    expect(summary.textContent).toContain('Total da fatura');
+    expect(summary.textContent!.indexOf('Total da fatura')).toBeLessThan(summary.textContent!.indexOf('1.240,75'));
+
+    const totalSize = fontSizePx('.invoice__total');
+    expect(totalSize).toBeGreaterThan(fontSizePx('.invoice__title'));
+    expect(totalSize).toBeGreaterThan(fontSizePx('.invoice__month'));
+    expect(totalSize).toBeGreaterThan(fontSizePx('.invoice__due'));
+    expect(getComputedStyle(total).fontWeight).toBe('700');
+  });
+
+  it('UX-8 criterio 16: .invoice__due exibe "Vence em 10/01/2027" com fonte <= 14px', () => {
+    setupWithInvoice({ ...augustInvoice, dueDate: '2027-01-10' });
+
+    expect(el('.invoice__due').textContent?.trim()).toBe('Vence em 10/01/2027');
+    expect(fontSizePx('.invoice__due')).toBeLessThanOrEqual(14);
+  });
+
+  it('UX-8 criterio 17: .invoice__title fica fora de .invoice__nav e mantem nome, bandeira e mascara', () => {
+    creditCardServiceSpy.getAll.and.returnValue(of({ creditCardResponses: [visaCard] } as CreditCardResponseList));
+    setupWithInvoice(augustInvoice);
+
+    const title = el('.invoice__title');
+    expect(title.closest('.invoice__nav')).toBeNull();
+    expect(title.textContent).toContain('Meu Cartão');
+    expect(title.textContent).toContain('Visa');
+    expect(title.textContent).toContain('•••• 1234');
+  });
+
+  it('UX-8 criterio 18: sem .invoice__month e botoes desabilitados enquanto a fatura nao carregou', () => {
+    const pending = new Subject<CreditCardInvoiceResponse>();
+    creditCardServiceSpy.getInvoice.and.returnValue(pending.asObservable());
+    fixture.detectChanges();
+
+    expect(el('.invoice__month')).toBeNull();
+    expect((el('.invoice-nav__prev') as HTMLButtonElement).disabled).toBeTrue();
+    expect((el('.invoice-nav__next') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it('UX-8 criterio 18: sem .invoice__month e botoes desabilitados quando a fatura falha', () => {
+    creditCardServiceSpy.getInvoice.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }))
+    );
+    fixture.detectChanges();
+
+    expect(el('.invoice__month')).toBeNull();
+    expect((el('.invoice-nav__prev') as HTMLButtonElement).disabled).toBeTrue();
+    expect((el('.invoice-nav__next') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  // --- UX-8: tabela de parcelas alinhada ---
+
+  function installmentItems(): HTMLElement[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.installment-item'));
+  }
+
+  it('UX-8 criterio 19: badge "Assinatura" fica dentro da descricao e a linha tem exatamente 4 filhos', () => {
+    setupWithInvoice(augustInvoice);
+
+    const netflixRow = installmentItems()[1];
+    const badge = netflixRow.querySelector('.installment-item__subscription')!;
+    expect(badge.textContent?.trim()).toBe('Assinatura');
+    expect(badge.closest('.installment-item__description')).toBeTruthy();
+    expect(netflixRow.children.length).toBe(4);
+  });
+
+  it('UX-8 criterio 20: sem badge quando isSubscription e false', () => {
+    setupWithInvoice(augustInvoice);
+
+    expect(installmentItems()[0].querySelector('.installment-item__subscription')).toBeNull();
+  });
+
+  it('UX-8 criterio 21: badge com estilo de pill (inline-block, 11px, fundo #efe6cc)', () => {
+    setupWithInvoice(augustInvoice);
+
+    const style = getComputedStyle(el('.installment-item__subscription'));
+    expect(style.display).toBe('inline-block');
+    expect(style.fontSize).toBe('11px');
+    expect(style.backgroundColor).toBe('rgb(239, 230, 204)');
+  });
+
+  it('UX-8 criterio 22: filhos de cada linha na ordem description, installments, date, value', () => {
+    setupWithInvoice(augustInvoice);
+
+    installmentItems().forEach((row) => {
+      expect(Array.from(row.children).map((c) => c.className)).toEqual([
+        'installment-item__description',
+        'installment-item__installments',
+        'installment-item__date',
+        'installment-item__value'
+      ]);
+    });
+  });
+
+  it('UX-8 criterio 24: divisoria solida entre linhas, exceto na ultima', () => {
+    setupWithInvoice({
+      ...augustInvoice,
+      installments: [
+        notebookInstallment,
+        netflixInstallment,
+        { ...notebookInstallment, creditCardInstallmentId: 12 }
+      ]
+    });
+
+    const rows = installmentItems();
+    expect(rows.length).toBe(3);
+    expect(getComputedStyle(rows[0]).borderBottomStyle).toBe('solid');
+    expect(getComputedStyle(rows[1]).borderBottomStyle).toBe('solid');
+    expect(getComputedStyle(rows[2]).borderBottomStyle).toBe('none');
+  });
+
+  // --- UX-11: formulario de compra sob demanda (painel inline) ---
+
+  describe('UX-11', () => {
+    const decemberInvoice: CreditCardInvoiceResponse = {
+      ...augustInvoice,
+      invoiceMonth: 12,
+      invoiceYear: 2026,
+      dueDate: '2027-01-10'
+    };
+
+    function descriptionInput(): HTMLInputElement {
+      return fixture.nativeElement.querySelector('#purchase-description');
+    }
+
+    function typeInto(input: HTMLInputElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function clickSubmit(): void {
+      (fixture.nativeElement.querySelector('.purchase-form__submit') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
+
+    function expectPanelRightAfterHeader(): void {
+      const form = purchasePanel();
+      expect(form).toBeTruthy();
+      expect(form!.previousElementSibling?.classList).toContain('invoice__header');
+      expect(document.activeElement).toBe(descriptionInput());
+    }
+
+    function follows(a: Element, b: Element): boolean {
+      return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+
+    it('criterio 15: fechado por padrao; .invoice__header com titulo e botao, entre o link de voltar e a navegacao', () => {
+      setupWithInvoice(decemberInvoice);
+
+      expect(purchasePanel()).toBeNull();
+      const header = el('.invoice__header');
+      expect(header).toBeTruthy();
+      expect(header.querySelector('h1.invoice__title')).toBeTruthy();
+
+      const button = header.querySelector('.invoice__new-purchase') as HTMLButtonElement;
+      expect(button).toBeTruthy();
+      expect(button.getAttribute('type')).toBe('button');
+      expect(button.textContent?.trim()).toBe('+ Nova compra');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(button.getAttribute('aria-controls')).toBe('purchase-form');
+
+      expect(follows(el('.invoice__back-link'), header)).toBeTrue();
+      expect(follows(header, el('.invoice__nav'))).toBeTrue();
+      expect(el('.invoice__title').closest('.invoice__nav')).toBeNull();
+    });
+
+    it('criterio 16: clicar no botao abre o painel entre .invoice__header e .invoice__nav e foca a descricao', () => {
+      setupWithInvoice(decemberInvoice);
+
+      openPurchasePanel();
+
+      const form = purchasePanel()!;
+      expect(form.id).toBe('purchase-form');
+      expect(form.closest('.invoice')).toBeTruthy();
+      expectPanelRightAfterHeader();
+      expect(follows(form, el('.invoice__nav'))).toBeTrue();
+      expect(newPurchaseButton().disabled).toBeFalse();
+      expect(newPurchaseButton().getAttribute('aria-expanded')).toBe('true');
+      expect(form.querySelector('h2')?.textContent?.trim()).toBe('Nova compra');
+    });
+
+    it('criterio 17: clicar de novo com o painel aberto nao reseta e foca a descricao', () => {
+      setupWithInvoice(decemberInvoice);
+      openPurchasePanel();
+      typeInto(descriptionInput(), 'Mercado');
+      newPurchaseButton().focus();
+
+      openPurchasePanel();
+
+      expect(fixture.nativeElement.querySelectorAll('.purchase-form').length).toBe(1);
+      expect(descriptionInput().value).toBe('Mercado');
+      expect(document.activeElement).toBe(descriptionInput());
+    });
+
+    it('criterio 18: Cancelar fecha sem POST, devolve o foco ao botao e reabre com valores iniciais', () => {
+      setupWithInvoice(decemberInvoice);
+      fillPurchaseForm({ installmentsCount: '3', categoryId: 3, isSubscription: true, purchaseDate: '2026-12-01' });
+      component.createError = 'erro anterior';
+      fixture.detectChanges();
+
+      const cancel = fixture.nativeElement.querySelector('.purchase-form__cancel') as HTMLButtonElement;
+      expect(cancel.getAttribute('type')).toBe('button');
+      cancel.click();
+      fixture.detectChanges();
+
+      expect(purchasePanel()).toBeNull();
+      expect(creditCardServiceSpy.createPurchase).not.toHaveBeenCalled();
+      expect(component.createError).toBeNull();
+      expect(document.activeElement).toBe(newPurchaseButton());
+
+      openPurchasePanel();
+      expect(component.form.getRawValue()).toEqual({
+        description: '',
+        totalValue: '',
+        purchaseDate: '',
+        installmentsCount: '',
+        categoryId: null,
+        isSubscription: false
+      });
+      expect(descriptionInput().value).toBe('');
+    });
+
+    it('criterio 19: sucesso recarrega a fatura exibida, fecha o painel e foca o botao', () => {
+      setupWithInvoice(decemberInvoice);
+      creditCardServiceSpy.getInvoice.calls.reset();
+      creditCardServiceSpy.createPurchase.and.returnValue(of(notebookInstallment));
+
+      fillPurchaseForm({});
+      clickSubmit();
+
+      expect(creditCardServiceSpy.createPurchase).toHaveBeenCalled();
+      expect(creditCardServiceSpy.getInvoice).toHaveBeenCalledWith(1, 12, 2026);
+      expect(purchasePanel()).toBeNull();
+      expect(document.activeElement).toBe(newPurchaseButton());
+    });
+
+    for (const status of [400, 0]) {
+      it(`criterio 20: erro ${status} mantem o painel aberto com dados e alerta, sem foco no botao`, () => {
+        setupWithInvoice(decemberInvoice);
+        creditCardServiceSpy.createPurchase.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+
+        fillPurchaseForm({ description: 'Mercado' });
+        fixture.detectChanges();
+        descriptionInput().focus();
+        clickSubmit();
+
+        expect(purchasePanel()).toBeTruthy();
+        expect(descriptionInput().value).toBe('Mercado');
+        expect(purchasePanel()!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(component.createError!);
+        expect(document.activeElement).not.toBe(newPurchaseButton());
+      });
+    }
+
+    it('criterio 21: painel disponivel com a fatura carregando', () => {
+      creditCardServiceSpy.getInvoice.and.returnValue(new Subject<CreditCardInvoiceResponse>());
+      fixture.detectChanges();
+
+      openPurchasePanel();
+
+      expect(el('.loading-state')).toBeTruthy();
+      expectPanelRightAfterHeader();
+    });
+
+    it('criterio 21: painel disponivel com erro na fatura', () => {
+      creditCardServiceSpy.getInvoice.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      fixture.detectChanges();
+
+      openPurchasePanel();
+
+      expect(el('.invoice-error')).toBeTruthy();
+      expectPanelRightAfterHeader();
+    });
+
+    it('caso de borda: navegar de mes com o painel aberto nao fecha nem reseta o painel', () => {
+      setupWithInvoice(decemberInvoice);
+      openPurchasePanel();
+      typeInto(descriptionInput(), 'Mercado');
+
+      (el('.invoice-nav__next') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(creditCardServiceSpy.getInvoice).toHaveBeenCalledWith(1, 1, 2027);
+      expect(purchasePanel()).toBeTruthy();
+      expect(descriptionInput().value).toBe('Mercado');
+    });
+
+    it('criterio 22: estilo do painel inline (superficie, borda, raio 12px, sem sombra, sem .card)', () => {
+      setupWithInvoice(decemberInvoice);
+      openPurchasePanel();
+
+      const style = getComputedStyle(purchasePanel()!);
+      expect(style.backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(style.borderTopStyle).toBe('solid');
+      expect(style.borderTopLeftRadius).toBe('12px');
+      expect(style.boxShadow).toBe('none');
+      expect(purchasePanel()!.classList).not.toContain('card');
+    });
+
+    it('criterio 23: a pagina tem exatamente um section filho com o painel aberto', () => {
+      setupWithInvoice(decemberInvoice);
+      openPurchasePanel();
+
+      const page = el('.credit-card-detail-page');
+      const sections = Array.from(page.children).filter((child) => child.tagName === 'SECTION');
+      expect(sections.length).toBe(1);
+      expect(sections[0].classList).toContain('invoice');
+    });
   });
 });

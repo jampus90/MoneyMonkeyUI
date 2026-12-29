@@ -1,0 +1,113 @@
+// Ciclo de cores do D4 (so tokens existentes, todos >= 3:1 sobre branco).
+.commitment__total {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  color: var(--mm-color-text);
+
+  strong {
+    font-size: 1.375rem;
+  }
+}
+
+.commitment__legend {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--mm-color-text);
+}
+
+.commitment__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.commitment__swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.commitment__months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.commitment__month-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
+  color: var(--mm-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.commitment__month-label {
+  font-weight: 600;
+}
+
+.commitment__track {
+  height: 0.625rem;
+}
+
+// 2px de superficie entre segmentos (dataviz); os segmentos encolhem para caber.
+.commitment__bar {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+
+.commitment__segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  flex-shrink: 1;
+
+  &:first-child {
+    border-radius: 999px 0 0 999px;
+  }
+
+  &:last-child {
+    border-radius: 0 999px 999px 0;
+  }
+
+  &:only-child {
+    border-radius: 999px;
+  }
+}
+
+.commitment__breakdown {
+  margin: 0.375rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.commitment__color--primary {
+  background: var(--mm-color-primary);
+}
+
+.commitment__color--accent {
+  background: var(--mm-color-accent);
+}
+
+.commitment__color--income {
+  background: var(--mm-color-income);
+}
+
+.commitment__color--muted {
+  background: var(--mm-color-text-muted);
+}
+
+.commitment__color--primary-dark {
+  background: var(--mm-color-primary-dark);
+}

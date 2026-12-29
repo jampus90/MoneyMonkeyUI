@@ -1,0 +1,216 @@
+<div class="accounts-page">
+  <h1 class="accounts-page__title">Contas e conexões</h1>
+  <app-accounts-tabs />
+
+  <!-- Open Finance: status do provedor + Conectar banco + painel do Fake -->
+  <section class="card of-section" aria-labelledby="open-finance-title">
+    <h2 id="open-finance-title" class="section-title">Open Finance</h2>
+
+    @if (statusError) {
+      <p class="list-error" role="alert">Não foi possível verificar o Open Finance.</p>
+      <button type="button" class="retry-button" (click)="loadStatus()">Tentar novamente</button>
+    } @else if (status === null) {
+      <p class="loading-state">Carregando...</p>
+    } @else if (!status.enabled) {
+      <div class="of-off" role="status">
+        <h3 class="of-off__title">Open Finance ainda não configurado</h3>
+        <p class="of-off__text">
+          A conexão com bancos está pré-preparada, mas nenhum provedor está ativo nesta API. Quando ela for configurada,
+          você poderá conectar seus bancos aqui e ver saldos e transações importadas.
+        </p>
+      </div>
+    } @else {
+      <div class="of-on">
+        @if (status.provider === OpenFinanceProviderType.Fake) {
+          <p class="of-on__demo">Modo de demonstração: os bancos e transações são fictícios.</p>
+        }
+        <button
+          #connectButton
+          id="connect-bank-button"
+          type="button"
+          class="of-on__connect"
+          [disabled]="isConnecting"
+          [attr.aria-expanded]="fakeAdapter.isOpen()"
+          aria-controls="fake-connect-panel"
+          (click)="connect()"
+        >{{ isConnecting ? 'Conectando…' : 'Conectar banco' }}</button>
+      </div>
+    }
+
+    <app-fake-connect-panel />
+
+    @if (connectMessage) {
+      <p
+        class="connect-message"
+        [class.connect-message--error]="connectMessage.kind === 'alert'"
+        [attr.role]="connectMessage.kind"
+      >{{ connectMessage.text }}</p>
+    }
+  </section>
+
+  <!-- Saldos (D6: os valores so aparecem aqui) -->
+  <section class="card balances" aria-labelledby="balances-title">
+    <app-account-balances
+      [accounts]="accounts"
+      [hasError]="accountsError"
+      [providerEnabled]="!!status?.enabled"
+      (retry)="loadAccounts()"
+    />
+  </section>
+
+  <!-- Conexoes -->
+  <section class="card connections" aria-labelledby="connections-title">
+    <h2 #connectionsTitle id="connections-title" class="section-title" tabindex="-1">Conexões</h2>
+
+    @if (connectionsMessage) {
+      <p class="connections__message" role="status">{{ connectionsMessage }}</p>
+    }
+
+    @if (connectionsError) {
+      <p class="list-error" role="alert">Não foi possível carregar suas conexões.</p>
+      <button type="button" class="retry-button" (click)="loadConnections()">Tentar novamente</button>
+    } @else if (connections === null) {
+      <p class="loading-state">Carregando...</p>
+    } @else if (connections.length === 0) {
+      <p class="empty-state">Nenhum banco conectado.</p>
+    } @else {
+      <ul class="connections__list">
+        @for (connection of connections; track connection.bankConnectionId) {
+          <li class="connection">
+            <div class="connection__header">
+              <h3 class="connection__title">{{ connection.institutionName }}</h3>
+              <span class="connection__status-slot">
+                <span class="connection__status connection__status--{{ statusClass[connection.status] }}">
+                  {{ statusLabels[connection.status] }}
+                </span>
+              </span>
+            </div>
+
+            @if (connection.statusMessage) {
+              <p
+                class="connection__message"
+                [class.connection__message--alert]="needsAttention(connection.status)"
+                [attr.role]="needsAttention(connection.status) ? 'alert' : null"
+              >{{ connection.statusMessage }}</p>
+            }
+
+            <p class="connection__meta">
+              @if (connection.lastSyncAt) {
+                Última sincronização: {{ connection.lastSyncAt | date: 'dd/MM/yyyy HH:mm' }}
+              } @else {
+                Ainda não sincronizada
+              }
+            </p>
+            @if (connection.consentExpiresAt) {
+              <p class="connection__meta">Consentimento válido até {{ connection.consentExpiresAt | date: 'dd/MM/yyyy' }}</p>
+            }
+            <p class="connection__accounts">{{ accountNames(connection) }}</p>
+            <!-- FE-6 criterio 62 -->
+            <p class="connection__investments">
+              @if (connection.investmentCount > 0) {
+                <span class="connection__investments-text">Investimentos: {{ connection.investmentCount }} · {{ connection.investmentsBalance | currency: 'BRL' }}</span>
+                <a
+                  class="connection__investments-link"
+                  routerLink="/accounts/investments"
+                  [queryParams]="{ bankConnectionId: connection.bankConnectionId }"
+                >ver investimentos</a>
+              } @else {
+                <span class="connection__investments-text">Nenhum investimento</span>
+              }
+            </p>
+
+            @if (isFromOtherProvider(connection)) {
+              <p class="connection__provider-note">
+                Esta conexão foi criada com outro provedor de Open Finance. Desconecte e conecte o banco novamente.
+              </p>
+            }
+
+            @if (cardMessages.get(connection.bankConnectionId); as message) {
+              <p
+                class="connection__sync-message"
+                [class.connection__sync-message--error]="message.kind === 'alert'"
+                [attr.role]="message.kind"
+              >{{ message.text }}</p>
+            }
+
+            <div class="connection__actions">
+              @if (canUseProvider(connection)) {
+                <button
+                  type="button"
+                  class="connection__sync"
+                  [disabled]="syncingIds.has(connection.bankConnectionId)"
+                  (click)="sync(connection)"
+                >{{ syncingIds.has(connection.bankConnectionId) ? 'Sincronizando…' : 'Sincronizar' }}</button>
+              }
+              @if (canReconnect(connection)) {
+                <button
+                  type="button"
+                  class="connection__reconnect"
+                  [disabled]="isConnecting"
+                  aria-controls="fake-connect-panel"
+                  (click)="connect(connection.bankConnectionId)"
+                >Reconectar</button>
+              }
+              <button
+                type="button"
+                class="connection__disconnect"
+                [attr.data-disconnect-id]="connection.bankConnectionId"
+                [attr.aria-expanded]="confirmingId === connection.bankConnectionId"
+                (click)="openDisconnect(connection)"
+              >Desconectar</button>
+            </div>
+
+            @if (confirmingId === connection.bankConnectionId) {
+              <div
+                class="connection__confirm"
+                role="group"
+                [attr.aria-labelledby]="'disconnect-text-' + connection.bankConnectionId"
+                [attr.aria-describedby]="'disconnect-investments-' + connection.bankConnectionId"
+              >
+                <p class="connection__confirm-text" [id]="'disconnect-text-' + connection.bankConnectionId">
+                  Desconectar {{ connection.institutionName }}? As contas desta conexão deixam de aparecer no app.
+                </p>
+                <!-- FE-6 (D12): sempre visivel; o checkbox continua valendo so para transacoes. -->
+                <p class="connection__confirm-investments" [id]="'disconnect-investments-' + connection.bankConnectionId">
+                  Os investimentos importados desta conexão e as movimentações deles serão apagados, mesmo que você não
+                  marque a opção abaixo.
+                </p>
+                <label class="connection__confirm-check">
+                  <input
+                    type="checkbox"
+                    [checked]="deleteTransactions"
+                    [attr.aria-describedby]="'disconnect-help-' + connection.bankConnectionId"
+                    (change)="onDeleteTransactionsChange($event)"
+                  />
+                  Apagar também as transações importadas desta conexão
+                </label>
+                <p class="connection__confirm-help" [id]="'disconnect-help-' + connection.bankConnectionId">
+                  Se não marcar, elas continuam no seu histórico.
+                </p>
+                @if (disconnectError) {
+                  <p class="connection__confirm-error" role="alert">{{ disconnectError }}</p>
+                }
+                <div class="connection__confirm-actions">
+                  <button #confirmCancel type="button" class="connection__confirm-cancel" (click)="cancelDisconnect()">
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    class="connection__confirm-submit"
+                    [disabled]="isDisconnecting"
+                    (click)="confirmDisconnect(connection)"
+                  >{{ isDisconnecting ? 'Desconectando…' : 'Confirmar desconexão' }}</button>
+                </div>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- Regras de categoria -->
+  <section class="card rules-section" aria-labelledby="rules-title">
+    <app-category-rules />
+  </section>
+</div>

@@ -16,6 +16,65 @@
   color: var(--mm-color-text);
 }
 
+// UX-11: card principal sempre em largura total no grid de mm-page-shell.
+.credit-cards-list {
+  grid-column: 1 / -1;
+}
+
+.credit-cards-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+
+  .credit-cards-list__title {
+    margin: 0;
+  }
+}
+
+// UX-11: painel inline do formulario (mesmo contrato do painel de Transacoes, UX-10).
+.credit-card-form {
+  background: var(--mm-color-surface);
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  box-shadow: none;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  animation: credit-card-form-enter 150ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (min-width: 960px) {
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      gap: 1rem 1.25rem;
+      align-items: start;
+    }
+
+    .form-error,
+    .credit-card-form__actions {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@keyframes credit-card-form-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .loading-state,
 .empty-state,
 .list-error {
@@ -27,47 +86,101 @@
   color: var(--mm-color-primary-dark);
 }
 
+// Mini cartoes (UX-8). Cores de bandeira declaradas localmente (spec UX-8: nao consumir
+// tokens/mixins novos de outros tickets). Todas com contraste >= 4.5:1 contra branco;
+// o menor e o de Outro (7.44:1). UX-11 (D4): Visa em azul royal (10.07:1), longe do vinho
+// da marca.
+$card-brand-backgrounds: (
+  visa: #1f3a93,
+  mastercard: #722f1a,
+  elo: #2b241d,
+  amex: #2f5d7c,
+  outro: #5c544a
+);
+$card-text-color: #ffffff;
+
 .credit-card-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
 }
 
 .credit-card-item {
   display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 9rem;
+  padding: 1rem 1.125rem;
+  border-radius: var(--mm-radius-card);
+  background-color: #5c544a; // fallback = outro
+  color: $card-text-color;
+
+  @each $brand, $background in $card-brand-backgrounds {
+    &--#{$brand} {
+      background-color: $background;
+    }
+  }
+}
+
+.credit-card-item__top,
+.credit-card-item__days,
+.credit-card-item__footer {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
 }
 
-.credit-card-item__info {
-  display: flex;
-  flex-direction: column;
+.credit-card-item__name {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: $card-text-color;
 }
 
-.credit-card-item__name {
-  font-weight: 600;
-  color: var(--mm-color-text);
-}
-
-.credit-card-item__meta {
+.credit-card-item__brand {
+  flex-shrink: 0;
   font-size: 0.8125rem;
-  color: var(--mm-color-text-muted);
+  font-weight: 600;
+}
+
+.credit-card-item__number {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+
+.credit-card-item__days,
+.credit-card-item__limit {
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.credit-card-item__footer {
+  flex-wrap: wrap;
 }
 
 .credit-card-item__link {
-  color: var(--mm-color-primary);
-  font-size: 0.875rem;
+  margin-left: auto;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid $card-text-color;
+  border-radius: var(--mm-radius-pill);
+  color: $card-text-color;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 
-  &:hover {
-    text-decoration: underline;
+  &:hover,
+  &:focus-visible {
+    background-color: rgba(255, 255, 255, 0.15);
   }
 }
 
@@ -89,6 +202,26 @@ form {
   @include shared.mm-field-error;
 }
 
-.credit-card-form__submit {
+.credit-card-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.credit-card-form__cancel {
+  @include shared.mm-pill-button-secondary;
+}
+
+.credit-card-form__submit,
+.credit-cards-list__new {
   @include shared.mm-pill-button;
+  margin-top: 0;
+}
+
+// Versao compacta do pill no cabecalho da lista (depois do include, para sobrescrever).
+.credit-cards-list__new {
+  font-size: 0.9375rem;
+  padding: 0.625rem 1.125rem;
 }

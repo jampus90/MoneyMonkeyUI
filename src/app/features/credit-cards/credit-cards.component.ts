@@ -2,7 +2,7 @@
 // conforme docs/specs/mvp-4-cartoes-credito.md. Autenticacao ja e tratada pelo
 // auth.interceptor.ts entregue no MVP-1.
 
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -30,6 +30,16 @@ const CARD_BRAND_LABELS: Record<CardBrand, string> = {
   [CardBrand.Elo]: 'Elo',
   [CardBrand.Amex]: 'Amex',
   [CardBrand.Outro]: 'Outro'
+};
+
+// Classe modificadora do mini cartao por bandeira (UX-8, abordagem 1). Bandeira fora do
+// contrato cai em "--outro" (caso de borda).
+const CARD_BRAND_CLASSES: Record<CardBrand, string> = {
+  [CardBrand.Visa]: 'credit-card-item--visa',
+  [CardBrand.Mastercard]: 'credit-card-item--mastercard',
+  [CardBrand.Elo]: 'credit-card-item--elo',
+  [CardBrand.Amex]: 'credit-card-item--amex',
+  [CardBrand.Outro]: 'credit-card-item--outro'
 };
 
 const MIN_DAY = 1;
@@ -91,6 +101,21 @@ export class CreditCardsComponent implements OnInit {
 
   createError: string | null = null;
 
+  // UX-11: formulario de criacao sob demanda, em painel inline (fechado por padrao).
+  isFormOpen = false;
+
+  @ViewChild('newCreditCardButton', { static: true })
+  private newCreditCardButton!: ElementRef<HTMLButtonElement>;
+
+  private nameInputRef?: ElementRef<HTMLInputElement>;
+
+  // Foca o nome sempre que o input passa a existir, ou seja, quando o painel abre.
+  @ViewChild('creditCardNameInput')
+  set creditCardNameInput(input: ElementRef<HTMLInputElement> | undefined) {
+    this.nameInputRef = input;
+    input?.nativeElement.focus();
+  }
+
   readonly form = this.fb.group({
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(50)]),
     brand: this.fb.control<CardBrand | null>(null, Validators.required),
@@ -120,8 +145,29 @@ export class CreditCardsComponent implements OnInit {
     });
   }
 
+  // Com o painel ja aberto, nao reseta: apenas devolve o foco ao primeiro campo.
+  openForm(): void {
+    if (this.isFormOpen) {
+      this.nameInputRef?.nativeElement.focus();
+      return;
+    }
+    this.isFormOpen = true;
+  }
+
+  // Cancelar ou sucesso: fecha, reseta, limpa o erro e devolve o foco ao botao do cabecalho.
+  closeForm(): void {
+    this.isFormOpen = false;
+    this.createError = null;
+    this.form.reset({ name: '', brand: null, lastFourDigits: '', closingDay: '', dueDay: '', creditLimit: '' });
+    this.newCreditCardButton.nativeElement.focus();
+  }
+
   brandLabel(creditCard: CreditCardResponse): string {
-    return this.cardBrandLabels[creditCard.brand];
+    return this.cardBrandLabels[creditCard.brand] ?? this.cardBrandLabels[CardBrand.Outro];
+  }
+
+  brandClass(creditCard: CreditCardResponse): string {
+    return CARD_BRAND_CLASSES[creditCard.brand] ?? CARD_BRAND_CLASSES[CardBrand.Outro];
   }
 
   onSubmit(): void {
@@ -137,7 +183,7 @@ export class CreditCardsComponent implements OnInit {
     this.creditCardService.create(payload).subscribe({
       next: (response) => {
         this.creditCards = [response, ...this.creditCards];
-        this.form.reset({ name: '', brand: null, lastFourDigits: '', closingDay: '', dueDay: '', creditLimit: '' });
+        this.closeForm();
       },
       error: (err: HttpErrorResponse) => {
         this.createError = err.status === 400 ? CREATE_BAD_REQUEST_MESSAGE : CREATE_CONNECTION_ERROR_MESSAGE;

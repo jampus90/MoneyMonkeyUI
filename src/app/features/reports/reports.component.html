@@ -1,0 +1,198 @@
+<div class="reports-page">
+  <header class="reports-header">
+    <h1 class="reports-header__title">Relatórios</h1>
+    <div class="reports-header__controls">
+      <app-month-picker [value]="selectedMonth" [max]="maxMonth" (valueChange)="onMonthChange($event)" />
+      <div class="reports-toggle">
+        <label class="reports-toggle__label" for="reports-include-installments">
+          <input
+            id="reports-include-installments"
+            class="reports-toggle__input"
+            type="checkbox"
+            [checked]="includeInstallments"
+            aria-describedby="reports-include-installments-help"
+            (change)="onInstallmentsChange($any($event.target).checked)"
+          />
+          Incluir parcelas de cartão
+        </label>
+        <p id="reports-include-installments-help" class="reports-toggle__help">
+          Compras no cartão contam como saída no mês da fatura.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Resumo do mes -->
+  <section class="report-section report-section--summary" aria-labelledby="reports-summary-title">
+    <h2 id="reports-summary-title" class="report-section__title">Resumo de {{ selectedMonthLabel }}</h2>
+
+    @if (summary.status === 'loading') {
+      <p class="loading-state">Carregando...</p>
+    } @else if (summary.status === 'error') {
+      <div class="section-error">
+        <p class="section-error__message" role="alert">Não foi possível carregar o resumo do mês.</p>
+        <button type="button" class="section-error__retry" (click)="reloadSummary()">Tentar novamente</button>
+      </div>
+    } @else {
+      @let s = summary.data;
+      @let incomeChange = changeView(s.incomeChangePercent, s);
+      @let expenseChange = changeView(s.expenseChangePercent, s);
+      <div class="summary-tiles">
+        <div class="summary-tile">
+          <p class="summary-tile__label">Entradas</p>
+          <p class="summary-tile__value">{{ s.totalIncome | currency: 'BRL' }}</p>
+          <p class="summary-tile__change" [attr.aria-label]="incomeChange.ariaLabel">{{ incomeChange.text }}</p>
+        </div>
+
+        <div class="summary-tile">
+          <p class="summary-tile__label">Saídas</p>
+          <p class="summary-tile__value">{{ s.totalExpense | currency: 'BRL' }}</p>
+          <p class="summary-tile__change" [attr.aria-label]="expenseChange.ariaLabel">{{ expenseChange.text }}</p>
+          @if (s.creditCardExpense > 0) {
+            <p class="summary-tile__note">inclui {{ s.creditCardExpense | currency: 'BRL' }} de faturas de cartão</p>
+          }
+          <!-- FE-5 (D10): explica por que as Saidas daqui diferem das de Transacoes. -->
+          @if (includeInstallments) {
+            <p class="summary-tile__scope">Inclui parcelas de cartão</p>
+          }
+        </div>
+
+        <div class="summary-tile">
+          <p class="summary-tile__label">Resultado do mês</p>
+          <p
+            class="summary-tile__value"
+            [class.summary-tile__value--positive]="s.balance > 0"
+            [class.summary-tile__value--negative]="s.balance < 0"
+          >{{ s.balance | signedBrl }}</p>
+          <p class="summary-tile__note">{{ s.previousMonth.balance | brl }} em {{ previousMonthLabel(s) }}</p>
+        </div>
+
+        <div class="summary-tile">
+          <p class="summary-tile__label">Resultado acumulado</p>
+          <p class="summary-tile__value">{{ s.accumulatedBalance | brl }}</p>
+          <p class="summary-tile__note">tudo o que está registrado no app até o fim de {{ summaryMonthLabel(s) }}</p>
+        </div>
+      </div>
+
+      @if (isSummaryEmpty(s)) {
+        <p class="empty-state">Nenhum lançamento em {{ summaryMonthLabel(s) }}.</p>
+      } @else {
+        <p class="report-section__meta">{{ transactionCountLabel(s.transactionCount) }}</p>
+      }
+    }
+  </section>
+
+  <!-- Gastos por categoria -->
+  <section class="report-section card" aria-labelledby="reports-categories-title">
+    <div class="report-section__header">
+      <div>
+        <h2 id="reports-categories-title" class="report-section__title">Gastos por categoria</h2>
+        <p class="report-section__subtitle">{{ categoryTypeLabel }} de {{ selectedMonthLabel }}</p>
+      </div>
+      <fieldset class="segmented">
+        <legend class="visually-hidden">Tipo</legend>
+        <label class="segmented__option">
+          <input
+            class="segmented__input"
+            type="radio"
+            name="reports-category-type"
+            [checked]="categoryType === TransactionType.Saida"
+            (change)="onCategoryTypeChange(TransactionType.Saida)"
+          />
+          <span class="segmented__text">Saídas</span>
+        </label>
+        <label class="segmented__option">
+          <input
+            class="segmented__input"
+            type="radio"
+            name="reports-category-type"
+            [checked]="categoryType === TransactionType.Entrada"
+            (change)="onCategoryTypeChange(TransactionType.Entrada)"
+          />
+          <span class="segmented__text">Entradas</span>
+        </label>
+      </fieldset>
+    </div>
+
+    @if (categories.status === 'loading') {
+      <p class="loading-state">Carregando...</p>
+    } @else if (categories.status === 'error') {
+      <div class="section-error">
+        <p class="section-error__message" role="alert">Não foi possível carregar os gastos por categoria.</p>
+        <button type="button" class="section-error__retry" (click)="reloadCategories()">Tentar novamente</button>
+      </div>
+    } @else if (categories.data.categories.length === 0) {
+      <p class="empty-state">{{ categoryEmptyMessage }}</p>
+    } @else {
+      <p class="report-section__total">Total: {{ categories.data.totalValue | currency: 'BRL' }}</p>
+      <app-category-bars [categories]="categories.data.categories" [type]="categories.data.type" />
+    }
+  </section>
+
+  <!-- Fluxo de caixa -->
+  <section class="report-section card" aria-labelledby="reports-cash-flow-title">
+    <div class="report-section__header">
+      <h2 id="reports-cash-flow-title" class="report-section__title">Fluxo de caixa</h2>
+      <fieldset class="segmented">
+        <legend class="visually-hidden">Período</legend>
+        <label class="segmented__option">
+          <input
+            class="segmented__input"
+            type="radio"
+            name="reports-cash-flow-period"
+            [checked]="cashFlowPeriod === 6"
+            (change)="onCashFlowPeriodChange(6)"
+          />
+          <span class="segmented__text">6 meses</span>
+        </label>
+        <label class="segmented__option">
+          <input
+            class="segmented__input"
+            type="radio"
+            name="reports-cash-flow-period"
+            [checked]="cashFlowPeriod === 12"
+            (change)="onCashFlowPeriodChange(12)"
+          />
+          <span class="segmented__text">12 meses</span>
+        </label>
+      </fieldset>
+    </div>
+
+    @if (cashFlow.status === 'loading') {
+      <p class="loading-state">Carregando...</p>
+    } @else if (cashFlow.status === 'error') {
+      <div class="section-error">
+        <p class="section-error__message" role="alert">Não foi possível carregar o fluxo de caixa.</p>
+        <button type="button" class="section-error__retry" (click)="reloadCashFlow()">Tentar novamente</button>
+      </div>
+    } @else {
+      <app-cash-flow-chart [cashFlow]="cashFlow.data" />
+    }
+  </section>
+
+  <!-- Proximas faturas dos cartoes -->
+  <section class="report-section report-section--wide card" aria-labelledby="reports-commitment-title">
+    <h2 id="reports-commitment-title" class="report-section__title">Próximas faturas dos cartões</h2>
+    <p class="report-section__subtitle">
+      Parcelas lançadas nos cartões cadastrados no app. Cartões conectados pelo Open Finance não entram aqui.
+    </p>
+
+    @if (commitment.status === 'loading') {
+      <p class="loading-state">Carregando...</p>
+    } @else if (commitment.status === 'error') {
+      <div class="section-error">
+        <p class="section-error__message" role="alert">Não foi possível carregar as próximas faturas.</p>
+        <button type="button" class="section-error__retry" (click)="reloadCommitment()">Tentar novamente</button>
+      </div>
+    } @else if (commitment.data.cards.length === 0) {
+      <p class="empty-state">
+        Você ainda não cadastrou cartões.
+        <a class="report-section__link" routerLink="/credit-cards">Cadastrar cartão</a>
+      </p>
+    } @else if (commitment.data.months.length === 0) {
+      <p class="empty-state">Nenhuma parcela futura nos seus cartões.</p>
+    } @else {
+      <app-card-commitment [commitment]="commitment.data" />
+    }
+  </section>
+</div>

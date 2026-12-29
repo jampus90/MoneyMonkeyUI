@@ -1,0 +1,337 @@
+@use '../../../styles/shared' as shared;
+
+// FE-6: so tokens existentes (criterio 67). Texto secundario em text-muted; dourado puro (accent)
+// nunca em texto. Encerrado usa cor, nao opacity (criterio 42). Mantido enxuto pelo budget de 8 kB.
+.investments-page {
+  @include shared.mm-page-shell;
+
+  > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}
+
+.investments-page__title {
+  margin: 0;
+}
+
+.card {
+  @include shared.mm-card-base;
+  padding: 1.5rem clamp(1rem, 4vw, 1.5rem);
+  width: 100%;
+}
+
+.section-title {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.loading-state,
+.empty-state,
+.list-error,
+.investments-caption,
+.investments-count,
+.investment__meta,
+.investment__updated,
+.investments-footer {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--mm-color-text-muted);
+}
+
+.investments-summary__unavailable {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--mm-color-text-muted);
+}
+
+.list-error {
+  color: var(--mm-color-primary-dark);
+}
+
+.retry-button,
+.investment__toggle {
+  @include shared.mm-pill-button-secondary;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.investments-link {
+  color: var(--mm-color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.investments-link:focus-visible,
+.investments-chip:focus-visible,
+.investments-check input:focus-visible {
+  outline: 2px solid var(--mm-color-primary-dark);
+  outline-offset: 2px;
+}
+
+.investments-notice,
+.investments-filters__row,
+.investments-group__header,
+.investment__header,
+.investment__transaction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.investments-notice {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--mm-radius-field);
+  background: var(--mm-color-input-bg);
+}
+
+// --- Pares (resumo e linhas) ---
+
+.investments-summary__list,
+.investment__values {
+  display: grid;
+  // QA-03: colunas fixas pela largura da linha (container query), sem trilhas vazias do auto-fit.
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--mm-color-text-muted);
+  }
+
+  dd {
+    margin: 0.125rem 0 0;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+.investments-summary__list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+@container (min-width: 36rem) {
+  .investment__values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+// Saldo, Aplicado, Lucro e Rentabilidade (2 colunas) numa linha; Indexador e Vencimento na seguinte.
+@container (min-width: 56rem) {
+  .investment__values {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.investments-summary__total {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.investments-summary__profit {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.investments-summary__list .investments-summary__profit--positive,
+.investment__values .investment__profit--positive,
+.investment__values .investment__change--positive {
+  color: var(--mm-color-income);
+}
+
+.investments-summary__list .investments-summary__profit--negative,
+.investment__values .investment__profit--negative,
+.investment__values .investment__change--negative {
+  color: var(--mm-color-primary);
+}
+
+// --- Filtros ---
+
+.investments-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.investments-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-pill);
+  background: var(--mm-color-surface);
+  color: var(--mm-color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: var(--mm-color-primary);
+    border-color: var(--mm-color-primary);
+    color: #ffffff;
+  }
+}
+
+.investments-filters__row {
+  justify-content: flex-start;
+  align-items: flex-end;
+  margin-bottom: 1.25rem;
+}
+
+.investments-field {
+  @include shared.mm-field-group;
+  flex: 0 1 18rem;
+  min-width: 0;
+
+  select {
+    @include shared.mm-form-field-input;
+    min-height: 44px;
+    width: 100%;
+
+    // QA-02: o mixin zera o outline no :focus; o :focus-visible precisa vir depois dele.
+    &:focus-visible {
+      outline: 2px solid var(--mm-color-primary-dark);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.investments-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+
+  input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--mm-color-primary);
+  }
+}
+
+// --- Grupos e linhas ---
+
+.investments-group {
+  margin-top: 1.5rem;
+}
+
+.investments-group__title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.investments-group__subtotal {
+  font-weight: 600;
+}
+
+.investments-group__list,
+.investment__transactions {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.investment {
+  container-type: inline-size;
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+}
+
+.investment__header {
+  margin-bottom: 0.75rem;
+}
+
+.investment__name {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.investment__meta {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.investment__pill,
+.investment__maturity {
+  @include shared.mm-type-pill;
+  white-space: normal;
+  margin-right: 0.25rem;
+  background: var(--mm-color-input-bg);
+  color: var(--mm-color-text-muted);
+}
+
+// "Em breve" e "vencido": primary sobre expense-soft (7,72:1, criterio 41).
+.investment__maturity {
+  background: var(--mm-color-expense-soft);
+  color: var(--mm-color-primary);
+}
+
+// FE-7 (criterio 14): a variacao nunca e partida no meio; pode ir para a linha seguinte.
+.investment__change {
+  white-space: nowrap;
+}
+
+.investment__pair--wide {
+  grid-column: span 2;
+}
+
+.investment__toggle {
+  margin-top: 0.75rem;
+}
+
+// Encerrado: texto em muted, sem opacity (criterio 42).
+.investment--closed {
+  background: var(--mm-color-input-bg);
+
+  .investment__name,
+  dd:not(.investment__profit) {
+    color: var(--mm-color-text-muted);
+  }
+}
+
+// --- Detalhe ---
+
+.investment__detail {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--mm-color-border);
+}
+
+.investment__updated {
+  margin: 0.75rem 0 0;
+}
+
+.investment__transactions-title {
+  margin: 1rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.investment__transaction {
+  @include shared.mm-list-divider(0.5rem);
+  justify-content: flex-start;
+  font-size: 0.875rem;
+}
+
+.investment__transaction-type {
+  font-weight: 600;
+}
+
+.investment__transaction-description {
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}

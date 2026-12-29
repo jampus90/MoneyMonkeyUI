@@ -1,0 +1,35 @@
+<p class="commitment__total">
+  <strong>{{ commitment().totalValue | currency: 'BRL' }}</strong> comprometidos a partir de {{ fromLabel() }}
+</p>
+
+<ul class="commitment__legend">
+  @for (item of legend(); track item.card.creditCardId) {
+    <li class="commitment__legend-item">
+      <span class="commitment__swatch" [class]="item.colorClass" aria-hidden="true"></span>
+      {{ item.card.name }} •••• {{ item.card.lastFourDigits }} — {{ item.card.totalValue | currency: 'BRL' }}
+    </li>
+  }
+</ul>
+
+<ul class="commitment__months">
+  @for (row of rows(); track row.key) {
+    <li class="commitment__month">
+      <div class="commitment__month-header">
+        <span class="commitment__month-label">{{ row.label }}</span>
+        <span class="commitment__month-total">{{ row.month.totalValue | currency: 'BRL' }}</span>
+      </div>
+      <div class="commitment__track" aria-hidden="true">
+        <div class="commitment__bar" [style.width.%]="row.widthPercent">
+          @for (segment of row.segments; track $index) {
+            <span class="commitment__segment" [class]="segment.colorClass" [style.width.%]="segment.widthPercent"></span>
+          }
+        </div>
+      </div>
+      <p class="commitment__breakdown">
+        @for (segment of row.segments; track $index; let last = $last) {
+          {{ segment.name }} {{ segment.value | currency: 'BRL' }}@if (!last) { · }
+        }
+      </p>
+    </li>
+  }
+</ul>

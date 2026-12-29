@@ -33,6 +33,17 @@ export class AuthService {
     return localStorage.getItem(FIRST_NAME_STORAGE_KEY);
   }
 
+  // FE-1: valido = JWT com 3 partes cujo payload (base64url) tem `exp` numerico no
+  // futuro (limite exclusivo). Nao faz HTTP e nao limpa o storage por conta propria.
+  isAuthenticated(): boolean {
+    const token = this.getToken();
+    if (!token) {
+      return false;
+    }
+    const exp = readJwtExp(token);
+    return exp !== null && exp * 1000 > Date.now();
+  }
+
   logout(): void {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(FIRST_NAME_STORAGE_KEY);
@@ -44,5 +55,19 @@ export class AuthService {
 
   private setFirstName(firstName: string): void {
     localStorage.setItem(FIRST_NAME_STORAGE_KEY, firstName);
+  }
+}
+
+function readJwtExp(token: string): number | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    return null;
+  }
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+    return typeof payload?.exp === 'number' ? payload.exp : null;
+  } catch {
+    return null;
   }
 }

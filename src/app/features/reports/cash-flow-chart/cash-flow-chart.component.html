@@ -1,0 +1,99 @@
+@if (isEmpty()) {
+  <p class="empty-state">Sem entradas nem saídas de {{ periodLabel() }}.</p>
+} @else {
+  <ul class="cash-flow__legend">
+    <li class="cash-flow__legend-item">
+      <span class="cash-flow__swatch cash-flow__swatch--income" aria-hidden="true"></span>Entradas
+    </li>
+    <li class="cash-flow__legend-item">
+      <span class="cash-flow__swatch cash-flow__swatch--expense" aria-hidden="true"></span>Saídas
+    </li>
+  </ul>
+
+  <!-- FE-5 (D3): nunca rola na horizontal; barras em 100% da largura, eixo so com o mes. -->
+  <div class="cash-flow__plot" [style.--cash-flow-months]="pairs().length">
+    <svg
+      class="cash-flow__svg"
+      role="img"
+      [attr.aria-label]="ariaLabel()"
+      [attr.viewBox]="viewBox()"
+      preserveAspectRatio="none"
+      focusable="false"
+    >
+      @for (pair of pairs(); track pair.key) {
+        <rect
+          class="cash-flow__bar--income"
+          [attr.data-month]="pair.key"
+          [attr.x]="pair.incomeX"
+          [attr.y]="plotHeight - pair.incomeHeight"
+          [attr.width]="barWidth"
+          [attr.height]="pair.incomeHeight"
+        />
+        <rect
+          class="cash-flow__bar--expense"
+          [attr.data-month]="pair.key"
+          [attr.x]="pair.expenseX"
+          [attr.y]="plotHeight - pair.expenseHeight"
+          [attr.width]="barWidth"
+          [attr.height]="pair.expenseHeight"
+        />
+      }
+    </svg>
+    <ol class="cash-flow__axis" aria-hidden="true">
+      @for (pair of pairs(); track pair.key) {
+        <li class="cash-flow__axis-label">{{ pair.abbreviation }}</li>
+      }
+    </ol>
+  </div>
+
+  <ol class="cash-flow__months">
+    @for (pair of pairs(); track pair.key) {
+      <li class="cash-flow__month">
+        <span class="cash-flow__month-name">{{ pair.abbreviation }}</span>&ngsp;
+        <span
+          class="cash-flow__month-balance"
+          [class.cash-flow__month-balance--negative]="pair.month.balance < 0"
+        >{{ pair.month.balance | signedBrl }}</span>
+      </li>
+    }
+  </ol>
+
+  <details class="cash-flow__details">
+    <summary class="cash-flow__summary">Ver dados em tabela</summary>
+    <!-- FE-5 (D4): se a tabela nao couber, o wrapper rola e e focavel pelo teclado. -->
+    <div class="cash-flow__table-wrapper" tabindex="0" role="region" aria-label="Tabela de fluxo de caixa">
+      <table class="cash-flow__table">
+        <caption class="cash-flow__caption">Fluxo de caixa mês a mês</caption>
+        <thead>
+          <tr>
+            <th scope="col">Mês</th>
+            <th scope="col">Entradas</th>
+            <th scope="col">Saídas</th>
+            <th scope="col">Resultado</th>
+            <th scope="col">Resultado acumulado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pair of pairs(); track pair.key) {
+            <tr>
+              <th scope="row">{{ pair.shortLabel }}</th>
+              <td>{{ pair.month.totalIncome | currency: 'BRL' }}</td>
+              <td>{{ pair.month.totalExpense | currency: 'BRL' }}</td>
+              <td>{{ pair.month.balance | signedBrl }}</td>
+              <td>{{ pair.month.accumulatedBalance | brl }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Total</th>
+            <td>{{ cashFlow().totalIncome | currency: 'BRL' }}</td>
+            <td>{{ cashFlow().totalExpense | currency: 'BRL' }}</td>
+            <td>{{ cashFlow().balance | signedBrl }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </details>
+}

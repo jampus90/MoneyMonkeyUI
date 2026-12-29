@@ -1,5 +1,14 @@
 @use '../../../styles/shared' as shared;
 
+// Cores locais do UX-7 (spec "Abordagem técnica" itens 3 e 5): valores literais declarados
+// aqui porque tokens novos de outros tickets em paralelo não podem ser consumidos.
+$mm-dashboard-positive: #4b6b30;
+$mm-dashboard-marker-entrada: #dcebc8;
+$mm-dashboard-marker-saida: #f6e1da;
+$mm-dashboard-desktop: 960px;
+
+// UX-7 crit. 18: seções empilhadas em uma coluna com um único gap vertical de 1.5rem
+// (o grid de 2 colunas do MVP-7 foi removido).
 .dashboard-page {
   min-height: 100vh;
   display: flex;
@@ -9,13 +18,10 @@
   background: var(--mm-color-bg);
   box-sizing: border-box;
 
-  @media (min-width: 960px) {
+  @media (min-width: $mm-dashboard-desktop) {
     max-width: 1180px;
     margin: 0 auto;
     padding: 2.5rem 2rem;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    align-items: start;
   }
 }
 
@@ -24,90 +30,358 @@
   padding: 1.75rem 1.5rem;
 }
 
-.dashboard-greeting {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+// FE-4: titulo so para leitores de tela (secao de mini-cards).
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-  @media (min-width: 960px) {
-    grid-column: 1 / -1;
+// --- FE-4: cabeçalho (saudação + seletor de mês) ---
+
+.dashboard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+// --- Herói (sem card, sobre o fundo) ---
+
+.dashboard-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dashboard-hero__line {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--mm-color-text-muted);
+}
+
+.dashboard-hero__date {
+  text-transform: none;
+}
+
+.dashboard-hero__label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--mm-color-text-muted);
+}
+
+.dashboard-hero__error-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.dashboard-retry {
+  @include shared.mm-pill-button-secondary;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+}
+
+.dashboard-hero__balance {
+  margin: 0.25rem 0 0;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--mm-color-text);
+
+  @media (min-width: $mm-dashboard-desktop) {
+    font-size: 2.75rem;
   }
 }
 
-.dashboard-greeting__mascot {
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  background: var(--mm-color-primary);
-  flex-shrink: 0;
+.dashboard-hero__caption {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
 }
 
-.dashboard-greeting__hello {
-  margin: 0 0 0.25rem;
-  font-size: 1.25rem;
+// --- Mini-cards de resumo ---
+
+.dashboard-summary {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: $mm-dashboard-desktop) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+
+.dashboard-summary__card {
+  @include shared.mm-card-base;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+// UX-10: hover por elevacao (sem contorno); o contorno fica exclusivo do foco por teclado.
+a.dashboard-summary__card {
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    box-shadow: 0 16px 32px rgba(43, 36, 29, 0.14);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+.dashboard-summary__label {
+  margin: 0;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--mm-color-text);
-}
-
-.dashboard-greeting__date {
-  margin: 0;
   color: var(--mm-color-text-muted);
-  text-transform: capitalize;
 }
 
-.dashboard-balance__title,
-.dashboard-cards__title,
-.dashboard-recent__title {
-  margin: 0 0 0.75rem;
-  color: var(--mm-color-text);
-}
-
-.dashboard-balance__value {
+.dashboard-summary__value {
   margin: 0;
-  font-size: 2rem;
+  font-size: 1.375rem;
   font-weight: 700;
   color: var(--mm-color-text);
 }
 
-.dashboard-cards__count {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--mm-color-text);
+.dashboard-summary__value--positive {
+  color: $mm-dashboard-positive;
 }
 
-.dashboard-cards__limit {
-  margin: 0.25rem 0 0;
+.dashboard-summary__value--negative {
+  color: var(--mm-color-primary-dark);
+}
+
+.dashboard-summary__meta {
+  margin: 0;
+  font-size: 0.8125rem;
   color: var(--mm-color-text-muted);
 }
+
+// --- Estados ---
 
 .loading-state,
 .empty-state,
-.dashboard-balance__error,
-.dashboard-cards__error,
+.dashboard-hero__error,
+.dashboard-summary__error,
 .dashboard-recent__error {
   color: var(--mm-color-text-muted);
   font-size: 0.9375rem;
   margin: 0;
 }
 
-.dashboard-balance__error,
-.dashboard-cards__error,
+.dashboard-hero__error,
+.dashboard-summary__error,
 .dashboard-recent__error {
   color: var(--mm-color-primary-dark);
 }
 
-.dashboard-recent {
-  @media (min-width: 960px) {
-    grid-column: 1 / -1;
+// --- FE-4: grade dos cards (2 colunas a partir de 960px) ---
+
+.dashboard-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: $mm-dashboard-desktop) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
+}
+
+.dashboard-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dashboard-card__title {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--mm-color-text);
+}
+
+.dashboard-card__caption,
+.dashboard-categories__subtitle,
+.dashboard-categories__more {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.dashboard-categories__more {
+  margin-top: 0.75rem;
+}
+
+.dashboard-card__link {
+  color: var(--mm-color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.dashboard-card__links {
+  display: flex;
+  gap: 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.dashboard-card__error {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--mm-color-primary-dark);
+}
+
+.empty-state + .dashboard-card__link {
+  display: inline-block;
+  margin-top: 0.5rem;
+}
+
+// Saldo em contas
+.dashboard-accounts__total {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--mm-color-text);
+}
+
+.dashboard-accounts__list,
+.dashboard-commitment__list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.dashboard-accounts__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  @include shared.mm-list-divider(0.5rem);
+}
+
+.dashboard-accounts__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dashboard-accounts__name {
+  font-weight: 600;
+  color: var(--mm-color-text);
+}
+
+.dashboard-accounts__institution {
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.dashboard-accounts__balance {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dashboard-accounts__cards {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--mm-color-text-muted);
+}
+
+// Próximas faturas
+.dashboard-commitment__month {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  @include shared.mm-list-divider(0.5rem);
+}
+
+.dashboard-commitment__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-commitment__label {
+  font-weight: 600;
+  color: var(--mm-color-text);
+}
+
+.dashboard-commitment__value {
+  font-weight: 700;
+  color: var(--mm-color-primary-dark);
+  white-space: nowrap;
+}
+
+.dashboard-commitment__cards {
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.dashboard-commitment__total {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+  color: var(--mm-color-text);
+}
+
+// --- Transações do mês ---
+
+.dashboard-recent__internal {
+  @include shared.mm-type-pill;
+  align-self: flex-start;
+  margin-top: 0.25rem;
+  background: var(--mm-color-input-bg);
+  border: 1px solid var(--mm-color-border);
+  color: var(--mm-color-text);
+}
+
+.dashboard-recent__title {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--mm-color-text);
 }
 
 .dashboard-recent__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .dashboard-recent__link {
@@ -126,15 +400,33 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
 }
 
 .dashboard-recent__item {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--mm-color-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.dashboard-recent__marker {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dashboard-recent__marker--entrada {
+  background: $mm-dashboard-marker-entrada;
+}
+
+.dashboard-recent__marker--saida {
+  background: $mm-dashboard-marker-saida;
 }
 
 .dashboard-recent__info {
@@ -149,15 +441,61 @@
   color: var(--mm-color-text);
 }
 
-.dashboard-recent__category {
+.dashboard-recent__meta {
   font-size: 0.8125rem;
   color: var(--mm-color-text-muted);
 }
 
+.dashboard-recent__value {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .dashboard-recent__value--positive {
-  color: var(--mm-color-text);
+  color: $mm-dashboard-positive;
 }
 
 .dashboard-recent__value--negative {
   color: var(--mm-color-primary-dark);
+}
+
+// --- FE-6: Patrimonio total (secao I); reusa __total/__cards de "Saldo em contas" ---
+
+.dashboard-networth__total--negative {
+  color: var(--mm-color-primary);
+}
+
+.dashboard-networth__breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 1rem;
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--mm-color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.dashboard-networth__notice {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+
+  a {
+    margin-left: 0.5rem;
+  }
+}
+
+// QA-05: espaco entre a linha da fatura e a primeira barra da alocacao.
+.dashboard-networth__cards {
+  margin-bottom: 1rem;
+}
+
+.dashboard-networth .dashboard-retry {
+  margin-top: 0.5rem;
 }

@@ -1,0 +1,17 @@
+@if (adapter.isOpen()) {
+  <div id="fake-connect-panel" class="fake-panel" role="group" aria-labelledby="fake-connect-title">
+    <h3 id="fake-connect-title" class="fake-panel__title">Escolha um banco fictício</h3>
+    <div class="fake-panel__banks">
+      @for (bank of adapter.banks; track bank.itemId; let first = $first) {
+        @if (first) {
+          <button #firstBank type="button" class="fake-panel__bank" (click)="adapter.choose(bank.itemId)">{{ bank.label }}</button>
+        } @else {
+          <button type="button" class="fake-panel__bank" (click)="adapter.choose(bank.itemId)">{{ bank.label }}</button>
+        }
+      }
+    </div>
+    <div class="fake-panel__actions">
+      <button type="button" class="fake-panel__cancel" (click)="adapter.cancel()">Cancelar</button>
+    </div>
+  </div>
+}

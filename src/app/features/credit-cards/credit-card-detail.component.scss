@@ -38,6 +38,74 @@
   font-size: 1.125rem;
 }
 
+// UX-11: card principal sempre em largura total no grid de mm-page-shell.
+.invoice {
+  grid-column: 1 / -1;
+}
+
+// UX-11 (D3): titulo do cartao a esquerda e "+ Nova compra" a direita.
+.invoice__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.purchase-form__title {
+  margin: 0 0 1rem;
+  color: var(--mm-color-text);
+}
+
+// UX-11: painel inline do formulario (mesmo contrato do painel de Transacoes, UX-10).
+.purchase-form {
+  background: var(--mm-color-surface);
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  box-shadow: none;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  animation: purchase-form-enter 150ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (min-width: 960px) {
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      gap: 1rem 1.25rem;
+      align-items: start;
+    }
+
+    .form-error,
+    .purchase-form__actions {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@keyframes purchase-form-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.invoice__month {
+  color: var(--mm-color-text);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 .invoice-nav__prev,
 .invoice-nav__next {
   background: none;
@@ -66,53 +134,89 @@
   color: var(--mm-color-primary-dark);
 }
 
+// Resumo da fatura (UX-8, abordagem 3): total como numero heroi > mes > vencimento.
 .invoice__summary {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  margin-bottom: 1rem;
-  font-size: 0.875rem;
+  margin-bottom: 1.25rem;
   color: var(--mm-color-text);
 }
 
-// Colunas compartilhadas entre .installment-list__header e .installment-item em
-// desktop (>= 960px) - mesma declaração nos dois seletores (criterio 12 do UX-6), nunca
-// redeclarada com um valor divergente.
+.invoice__total-label {
+  color: var(--mm-color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.invoice__total {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.invoice__due {
+  color: var(--mm-color-text-muted);
+  font-size: 0.875rem;
+}
+
+// Grade compartilhada entre .installment-list__header e .installment-item em desktop
+// (>= 960px): mesmas colunas, column-gap e padding horizontal, declarados uma unica vez
+// (UX-8 criterio 23). Ordem: Descrição, Parcela, Data, Valor.
 $installment-grid-columns: 2.2fr 0.9fr 1fr 1.1fr;
+$installment-column-gap: 0.75rem;
+$installment-padding-x: 0.25rem;
+
+.installment-list__header,
+.installment-item {
+  padding-left: $installment-padding-x;
+  padding-right: $installment-padding-x;
+  column-gap: $installment-column-gap;
+
+  > :last-child {
+    text-align: right;
+    justify-self: end;
+  }
+}
+
+$installment-badge-background: #efe6cc;
+$installment-badge-color: #5a4a1c;
 
 .installment-list__header {
   display: none;
-  padding: 0 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--mm-color-border);
   color: var(--mm-color-text-muted);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-
-  @media (min-width: 960px) {
-    display: grid;
-    grid-template-columns: $installment-grid-columns;
-  }
 }
 
 .installment-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 }
 
 .installment-item {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  row-gap: 0.25rem;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
   font-size: 0.8125rem;
   color: var(--mm-color-text);
 
-  @media (min-width: 960px) {
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--mm-color-border);
+  }
+}
+
+// Declarado depois de display: none / flex acima para prevalecer na cascata em desktop.
+@media (min-width: 960px) {
+  .installment-list__header,
+  .installment-item {
     display: grid;
     grid-template-columns: $installment-grid-columns;
   }
@@ -120,6 +224,7 @@ $installment-grid-columns: 2.2fr 0.9fr 1fr 1.1fr;
 
 .installment-item__description {
   font-weight: 600;
+  min-width: 0;
 }
 
 .installment-item__value {
@@ -127,8 +232,15 @@ $installment-grid-columns: 2.2fr 0.9fr 1fr 1.1fr;
 }
 
 .installment-item__subscription {
-  color: var(--mm-color-primary);
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--mm-radius-pill);
+  background-color: $installment-badge-background;
+  color: $installment-badge-color;
+  font-size: 0.6875rem;
   font-weight: 600;
+  vertical-align: middle;
 }
 
 form {
@@ -155,6 +267,26 @@ form {
   @include shared.mm-field-error;
 }
 
-.purchase-form__submit {
+.purchase-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.purchase-form__cancel {
+  @include shared.mm-pill-button-secondary;
+}
+
+.purchase-form__submit,
+.invoice__new-purchase {
   @include shared.mm-pill-button;
+  margin-top: 0;
+}
+
+// Versao compacta do pill no cabecalho (depois do include, para sobrescrever).
+.invoice__new-purchase {
+  font-size: 0.9375rem;
+  padding: 0.625rem 1.125rem;
 }

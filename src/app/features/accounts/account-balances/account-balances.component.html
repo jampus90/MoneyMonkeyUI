@@ -1,0 +1,55 @@
+<h2 id="balances-title" class="section-title">Saldos</h2>
+
+@if (hasError) {
+  <p class="list-error" role="alert">Não foi possível carregar suas contas.</p>
+  <button type="button" class="retry-button" (click)="retry.emit()">Tentar novamente</button>
+} @else if (accounts === null) {
+  <p class="loading-state">Carregando...</p>
+} @else if (accounts.bankAccountResponses.length === 0) {
+  <p class="empty-state">
+    Nenhuma conta conectada ainda.
+    @if (providerEnabled) {
+      Use “Conectar banco” para trazer seus saldos.
+    }
+  </p>
+} @else {
+  <div class="balances__totals">
+    <div class="balances__total">
+      <span class="balances__label">Saldo total em contas</span>
+      <span
+        class="balances__total-value"
+        [class.balances__total-value--negative]="accounts.totalBalance < 0"
+      >{{ accounts.totalBalance | brl }}</span>
+    </div>
+    <div class="balances__cards">
+      <span class="balances__label">Faturas de cartões conectados</span>
+      <span class="balances__cards-value">{{ accounts.creditCardBalance | brl }}</span>
+    </div>
+  </div>
+
+  @if (hasCreditCard) {
+    <p class="balances__card-warning">
+      Se você conectou um cartão pelo Open Finance, pare de lançar as compras dele manualmente ou em Cartões, para
+      não contar o mesmo gasto duas vezes.
+    </p>
+  }
+
+  <ul class="accounts-grid">
+    @for (account of accounts.bankAccountResponses; track account.bankAccountId) {
+      <li class="account">
+        <div class="account__header">
+          <span class="account__name">{{ account.name }}</span>
+          <span class="account__type">{{ accountTypeLabels[account.type] }}</span>
+        </div>
+        <span class="account__institution">{{ account.institutionName }}</span>
+        @if (account.number) {
+          <span class="account__number">{{ account.number }}</span>
+        }
+        <span class="account__balance" [class.account__balance--negative]="isNegative(account)">
+          {{ account.balance | brl }}{{ account.type === BankAccountType.CartaoCredito ? ' em aberto' : '' }}
+        </span>
+        <span class="account__updated">Atualizado em {{ account.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+      </li>
+    }
+  </ul>
+}

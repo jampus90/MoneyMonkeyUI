@@ -1,0 +1,143 @@
+@use '../../../../styles/shared' as shared;
+
+:host {
+  display: block;
+}
+
+.section-title {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  color: var(--mm-color-text);
+}
+
+.loading-state,
+.empty-state,
+.list-error {
+  margin: 0 0 0.75rem;
+  color: var(--mm-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.list-error {
+  color: var(--mm-color-primary-dark);
+}
+
+.retry-button {
+  @include shared.mm-pill-button-secondary;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+}
+
+
+.balances__totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.balances__total,
+.balances__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.balances__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--mm-color-text-muted);
+}
+
+.balances__total-value {
+  font-size: 2rem;
+}
+
+.balances__total-value,
+.balances__cards-value,
+.account__balance {
+  font-weight: 700;
+  color: var(--mm-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.balances__total-value--negative,
+.account__balance--negative {
+  color: var(--mm-color-primary-dark);
+}
+
+.balances__cards-value,
+.account__balance {
+  font-size: 1.25rem;
+}
+
+.balances__card-warning {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--mm-color-accent);
+  border-radius: 4px;
+  background: var(--mm-color-input-bg);
+  font-size: 0.875rem;
+  color: var(--mm-color-text);
+}
+
+.accounts-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+
+  @media (min-width: 600px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.account {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-field);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.account__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.account__name {
+  font-weight: 600;
+  color: var(--mm-color-text);
+  overflow-wrap: anywhere;
+}
+
+.account__type {
+  @include shared.mm-type-pill;
+  flex-shrink: 0;
+  background: var(--mm-color-input-bg);
+  color: var(--mm-color-text-muted);
+}
+
+.account__institution,
+.account__number,
+.account__updated {
+  font-size: 0.8125rem;
+  color: var(--mm-color-text-muted);
+}
+
+.account__balance {
+  margin-top: 0.5rem;
+}
+

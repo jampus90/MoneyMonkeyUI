@@ -1,112 +1,242 @@
 <div class="transactions-page">
   <section class="transactions-list card">
-    <h1 class="transactions-list__title">Transações</h1>
+    <div class="transactions-list__header">
+      <h1 class="transactions-list__title">Transações</h1>
+      <button
+        #newTransactionButton
+        type="button"
+        class="transactions-list__new"
+        [attr.aria-expanded]="isFormOpen"
+        aria-controls="transaction-form"
+        (click)="onNewTransactionClick()"
+      >
+        + Nova transação
+      </button>
+    </div>
 
-    @if (isLoadingList && transactions.length === 0) {
-      <p class="loading-state">Carregando...</p>
-    } @else if (listError) {
-      <p class="list-error" role="alert">{{ listError }}</p>
-    } @else if (!isLoadingList && transactions.length === 0) {
-      <p class="empty-state">Nenhuma transação cadastrada ainda</p>
-    } @else {
-      <ul class="transaction-list">
-        @for (transaction of transactions; track transaction.transactionId) {
-          <li class="transaction-item">
-            <span class="transaction-item__avatar" aria-hidden="true"></span>
-            <div class="transaction-item__info">
-              <span class="transaction-item__name">{{ transaction.transactionName }}</span>
-              @if (transaction.categoryId != null || transaction.transactionDate) {
-                @let catName = categoryName(transaction);
-                <span class="transaction-item__meta">
-                  {{ catName }}{{ catName && transaction.transactionDate ? ' · ' : '' }}{{ transaction.transactionDate | date:'dd/MM/yyyy' }}
-                </span>
+    @if (isFormOpen) {
+      <div class="transaction-form" id="transaction-form">
+        <h2 class="transaction-form__title">Nova transação</h2>
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+          <div class="field">
+            <label for="transactionName">Nome</label>
+            <input #transactionNameInput id="transactionName" type="text" formControlName="transactionName" maxlength="101" />
+            @if (form.controls.transactionName.hasError('required') && form.controls.transactionName.touched) {
+              <span class="field-error">Nome é obrigatório</span>
+            }
+            @if (form.controls.transactionName.hasError('maxlength') && form.controls.transactionName.touched) {
+              <span class="field-error">Nome deve ter no máximo 100 caracteres</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="value">Valor</label>
+            <input id="value" type="text" formControlName="value" inputmode="decimal" />
+            @if (form.controls.value.hasError('required') && form.controls.value.touched) {
+              <span class="field-error">Valor é obrigatório</span>
+            }
+            @if (form.controls.value.hasError('notANumber') && form.controls.value.touched) {
+              <span class="field-error">Valor deve ser numérico</span>
+            }
+            @if (form.controls.value.hasError('notPositive') && form.controls.value.touched) {
+              <span class="field-error">Valor deve ser maior que zero</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="type">Tipo</label>
+            <select id="type" formControlName="type">
+              <option [ngValue]="null" disabled>Selecione</option>
+              @for (type of transactionTypes; track type) {
+                <option [ngValue]="type">{{ transactionTypeLabels[type] }}</option>
               }
+            </select>
+            @if (form.controls.type.hasError('required') && form.controls.type.touched) {
+              <span class="field-error">Tipo é obrigatório</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="paymentMethod">Forma de pagamento (opcional)</label>
+            <select id="paymentMethod" formControlName="paymentMethod">
+              <option [ngValue]="null">Não informado</option>
+              @for (method of paymentMethods; track method) {
+                <option [ngValue]="method">{{ paymentMethodLabels[method] }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="category">Categoria (opcional)</label>
+            <select id="category" formControlName="categoryId">
+              <option [ngValue]="null">Nenhuma</option>
+              @for (category of categories; track category.categoryId) {
+                <option [ngValue]="category.categoryId">{{ categoryOptionLabel(category) }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="transactionDate">Data (opcional)</label>
+            <input id="transactionDate" type="date" formControlName="transactionDate" />
+          </div>
+
+          <div class="field field--checkbox">
+            <div class="field__checkbox-row">
+              <input id="isInternalTransfer" type="checkbox" formControlName="isInternalTransfer" aria-describedby="isInternalTransferHelp" />
+              <label for="isInternalTransfer">Transferência entre minhas contas</label>
             </div>
-            <span
-              class="transaction-item__value"
-              [class.transaction-item__value--positive]="transaction.type === TransactionType.Entrada"
-              [class.transaction-item__value--negative]="transaction.type === TransactionType.Saida"
-            >
-              {{ transactionSign(transaction) }} {{ transaction.value | currency:'BRL' }}
-            </span>
-          </li>
-        }
-      </ul>
+            <span class="field-help" id="isInternalTransferHelp">Marque em pagamentos de fatura ou transferências entre contas suas. Não entra nos relatórios.</span>
+          </div>
+
+          @if (createError) {
+            <p class="form-error" role="alert">{{ createError }}</p>
+          }
+
+          <div class="transaction-form__actions">
+            <button type="button" class="transaction-form__cancel" (click)="closeForm()">Cancelar</button>
+            <button type="submit" class="transaction-form__submit">Adicionar transação</button>
+          </div>
+        </form>
+      </div>
     }
-  </section>
 
-  <section class="transaction-form card">
-    <h2 class="transaction-form__title">Nova transação</h2>
-
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-      <div class="field">
-        <label for="transactionName">Nome</label>
-        <input id="transactionName" type="text" formControlName="transactionName" maxlength="101" />
-        @if (form.controls.transactionName.hasError('required') && form.controls.transactionName.touched) {
-          <span class="field-error">Nome é obrigatório</span>
-        }
-        @if (form.controls.transactionName.hasError('maxlength') && form.controls.transactionName.touched) {
-          <span class="field-error">Nome deve ter no máximo 100 caracteres</span>
-        }
+    <div class="transactions-filters" [formGroup]="filterForm">
+      <div class="transactions-filters__field transactions-filters__field--search">
+        <label for="filterSearch">Buscar por nome</label>
+        <input #filterSearchInput id="filterSearch" type="search" formControlName="search" placeholder="Buscar por nome…" />
       </div>
 
-      <div class="field">
-        <label for="value">Valor</label>
-        <input id="value" type="text" formControlName="value" inputmode="decimal" />
-        @if (form.controls.value.hasError('required') && form.controls.value.touched) {
-          <span class="field-error">Valor é obrigatório</span>
-        }
-        @if (form.controls.value.hasError('notANumber') && form.controls.value.touched) {
-          <span class="field-error">Valor deve ser numérico</span>
-        }
-        @if (form.controls.value.hasError('notPositive') && form.controls.value.touched) {
-          <span class="field-error">Valor deve ser maior que zero</span>
-        }
-      </div>
-
-      <div class="field">
-        <label for="type">Tipo</label>
-        <select id="type" formControlName="type">
-          <option [ngValue]="null">Selecione</option>
+      <div class="transactions-filters__field">
+        <label for="filterType">Tipo</label>
+        <select id="filterType" formControlName="type">
+          <option [ngValue]="null">Todos</option>
           @for (type of transactionTypes; track type) {
             <option [ngValue]="type">{{ transactionTypeLabels[type] }}</option>
           }
         </select>
-        @if (form.controls.type.hasError('required') && form.controls.type.touched) {
-          <span class="field-error">Tipo é obrigatório</span>
-        }
       </div>
 
-      <div class="field">
-        <label for="paymentMethod">Forma de pagamento (opcional)</label>
-        <select id="paymentMethod" formControlName="paymentMethod">
-          <option [ngValue]="null">Não informado</option>
-          @for (method of paymentMethods; track method) {
-            <option [ngValue]="method">{{ paymentMethodLabels[method] }}</option>
-          }
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="category">Categoria (opcional)</label>
-        <select id="category" formControlName="categoryId">
-          <option [ngValue]="null">Nenhuma</option>
-          @for (category of categories; track category.categoryId) {
+      <div class="transactions-filters__field">
+        <label for="filterCategory">Categoria</label>
+        <select id="filterCategory" formControlName="categoryId">
+          <option [ngValue]="null">Todas</option>
+          @for (category of categoryFilterOptions; track category.categoryId) {
             <option [ngValue]="category.categoryId">{{ categoryOptionLabel(category) }}</option>
           }
         </select>
       </div>
 
-      <div class="field">
-        <label for="transactionDate">Data (opcional)</label>
-        <input id="transactionDate" type="date" formControlName="transactionDate" />
+      <div class="transactions-filters__field">
+        <label for="filterSource">Origem</label>
+        <select id="filterSource" formControlName="source">
+          <option [ngValue]="null">Todas</option>
+          @for (option of sourceOptions; track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
-      @if (createError) {
-        <p class="form-error" role="alert">{{ createError }}</p>
+      @if (accounts.length > 0) {
+        <div class="transactions-filters__field">
+          <label for="filterAccount">Conta</label>
+          <select id="filterAccount" formControlName="bankAccountId">
+            <option [ngValue]="null">Todas</option>
+            @for (account of accounts; track account.bankAccountId) {
+              <option [ngValue]="account.bankAccountId">{{ accountOptionLabel(account) }}</option>
+            }
+          </select>
+        </div>
       }
 
-      <button type="submit" class="transaction-form__submit">Adicionar transação</button>
-    </form>
+      <div class="transactions-filters__month" role="group" aria-label="Mês">
+        <app-month-picker [value]="selectedMonth" (valueChange)="onMonthChange($event)" />
+      </div>
+
+      @if (hasActiveFilters) {
+        <button type="button" class="transactions-filters__clear" (click)="clearFilters()">Limpar filtros</button>
+      }
+    </div>
+
+    @if (isLoadingList && transactions.length === 0) {
+      <p class="loading-state">Carregando...</p>
+    } @else if (listError) {
+      <div class="list-error-box">
+        <p class="list-error" role="alert">{{ listError }}</p>
+        <button type="button" class="transactions-list__retry" (click)="loadTransactions()">Tentar novamente</button>
+      </div>
+    } @else if (visibleTransactions.length === 0) {
+      <p class="empty-state">{{ emptyMessage }}</p>
+    } @else {
+      <div class="transactions-summary">
+        <div class="transactions-summary__item">
+          <span class="transactions-summary__label">Entradas</span>
+          <span class="transactions-summary__value transactions-summary__value--income">+ {{ totalIncome | currency:'BRL' }}</span>
+        </div>
+        <div class="transactions-summary__item">
+          <span class="transactions-summary__label">Saídas</span>
+          <span class="transactions-summary__value transactions-summary__value--expense">− {{ totalExpense | currency:'BRL' }}</span>
+        </div>
+        <div class="transactions-summary__item">
+          <span class="transactions-summary__label">Resultado</span>
+          <span class="transactions-summary__value transactions-summary__value--result">{{ totalResultLabel }}</span>
+        </div>
+        <div class="transactions-summary__aside">
+          <span class="transactions-summary__count">{{ visibleCountLabel }}</span>
+          <span class="transactions-summary__hint">em {{ selectedMonthLabel }} · transferências internas não entram</span>
+          <!-- FE-5 (D10): explica por que as Saidas daqui diferem das de Relatorios. -->
+          <span class="transactions-summary__scope">Não inclui faturas de cartão</span>
+        </div>
+      </div>
+
+      <ul class="transaction-days" [attr.aria-busy]="isLoadingList">
+        @for (day of dayGroups; track day.date) {
+          <li class="transaction-day">
+            <div class="transaction-day__header">
+              <h3 class="transaction-day__title">{{ day.title }}</h3>
+              <span class="transaction-day__total" [attr.aria-label]="'Resultado do dia: ' + day.total">{{ day.total }}</span>
+            </div>
+            <ul class="transaction-list">
+              @for (transaction of day.transactions; track transaction.transactionId) {
+                @let source = sourceBadge(transaction);
+                @let meta = transactionMeta(transaction);
+                <li class="transaction-item" [class.transaction-item--internal]="transaction.isInternalTransfer">
+                  <span
+                    class="transaction-item__avatar"
+                    [class.transaction-item__avatar--entrada]="transaction.type === TransactionType.Entrada"
+                    [class.transaction-item__avatar--saida]="transaction.type === TransactionType.Saida"
+                    aria-hidden="true"
+                  ></span>
+                  <div class="transaction-item__info">
+                    <span class="transaction-item__name">{{ transaction.transactionName }}</span>
+                    @if (meta) {
+                      <span class="transaction-item__meta">{{ meta }}</span>
+                    }
+                    @if (source || transaction.isInternalTransfer) {
+                      <span class="transaction-item__badges">
+                        @if (source) {
+                          <span class="transaction-item__source" [attr.title]="source.title">{{ source.text }}</span>
+                        }
+                        @if (transaction.isInternalTransfer) {
+                          <span class="transaction-item__internal" title="Não entra nos totais nem nos relatórios">Transferência interna</span>
+                        }
+                      </span>
+                    }
+                  </div>
+                  <span
+                    class="transaction-item__value"
+                    [class.transaction-item__value--positive]="transaction.type === TransactionType.Entrada"
+                    [class.transaction-item__value--negative]="transaction.type === TransactionType.Saida"
+                  >
+                    {{ transactionSign(transaction) }} {{ transaction.value | currency:'BRL' }}
+                  </span>
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    }
   </section>
 </div>

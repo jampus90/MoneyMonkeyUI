@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { LoginResponse } from '../models/auth.model';
 import { UserType } from '../models/enums.model';
+import { base64UrlEncode, createFakeJwt } from '../testing/fake-jwt';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -126,6 +127,90 @@ describe('AuthService', () => {
 
     expect(service.getFirstName()).toBeNull();
     expect(localStorage.getItem('auth_first_name')).toBeNull();
+  });
+
+  // --- FE-1: validade do token (isAuthenticated) ---
+
+  describe('FE-1 isAuthenticated', () => {
+    const NOW = new Date('2026-12-29T12:00:00Z');
+    const nowSeconds = NOW.getTime() / 1000;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(NOW);
+    });
+
+    afterEach(() => jasmine.clock().uninstall());
+
+    function storeToken(token: string): void {
+      localStorage.setItem('auth_token', token);
+    }
+
+    it('criterio 1: sem auth_token no storage retorna false', () => {
+      expect(service.isAuthenticated()).toBeFalse();
+    });
+
+    it('criterio 2: token com exp = agora + 3600 s retorna true', () => {
+      storeToken(createFakeJwt({ exp: nowSeconds + 3600 }));
+
+      expect(service.isAuthenticated()).toBeTrue();
+    });
+
+    it('criterio 3: token com exp = agora - 1 s retorna false', () => {
+      storeToken(createFakeJwt({ exp: nowSeconds - 1 }));
+
+      expect(service.isAuthenticated()).toBeFalse();
+    });
+
+    it('criterio 4: exp * 1000 exatamente igual a Date.now() retorna false (limite exclusivo)', () => {
+      storeToken(createFakeJwt({ exp: nowSeconds }));
+
+      expect(service.isAuthenticated()).toBeFalse();
+    });
+
+    const malformed: Array<[string, string]> = [
+      ['sem pontos', 'abc'],
+      ['duas partes', 'a.b'],
+      ['base64 invalido', 'a.%%%.c'],
+      ['payload nao-JSON', `a.${base64UrlEncode('não-json')}.c`],
+      ['payload sem exp', createFakeJwt({ sub: '1' })],
+      ['exp como string', createFakeJwt({ exp: '123' })],
+      ['payload JSON null', `a.${base64UrlEncode('null')}.c`]
+    ];
+
+    for (const [label, token] of malformed) {
+      it(`criterio 5: token malformado (${label}) retorna false sem lancar excecao`, () => {
+        storeToken(token);
+
+        expect(() => service.isAuthenticated()).not.toThrow();
+        expect(service.isAuthenticated()).toBeFalse();
+      });
+    }
+
+    it('criterio 6: payload base64url com - ou _ e sem padding, exp futuro, retorna true', () => {
+      let filler = '';
+      let encoded = '';
+      do {
+        filler += '?>';
+        encoded = base64UrlEncode(JSON.stringify({ exp: nowSeconds + 3600, sub: filler }));
+      } while (!/[-_]/.test(encoded) || encoded.length % 4 === 0);
+      storeToken(`header.${encoded}.signature`);
+
+      expect(encoded).not.toContain('=');
+      expect(service.isAuthenticated()).toBeTrue();
+    });
+
+    it('criterio 7: nao faz requisicao HTTP e nao altera o localStorage', () => {
+      const expired = createFakeJwt({ exp: nowSeconds - 1 });
+      storeToken(expired);
+      localStorage.setItem('auth_first_name', 'Ana');
+
+      service.isAuthenticated();
+
+      httpMock.verify();
+      expect(localStorage.getItem('auth_token')).toBe(expired);
+      expect(localStorage.getItem('auth_first_name')).toBe('Ana');
+    });
   });
 
   it('nao deve persistir firstName quando a API responde 401', () => {

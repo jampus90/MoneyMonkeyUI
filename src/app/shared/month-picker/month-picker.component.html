@@ -1,0 +1,11 @@
+<div class="month-picker">
+  <button type="button" class="month-picker__button" aria-label="Mês anterior" (click)="previous()">‹</button>
+  <span class="month-picker__label" aria-live="polite">{{ label() }}</span>
+  <button
+    type="button"
+    class="month-picker__button"
+    aria-label="Próximo mês"
+    [disabled]="isNextDisabled()"
+    (click)="next()"
+  >›</button>
+</div>

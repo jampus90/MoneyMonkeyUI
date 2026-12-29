@@ -1,6 +1,6 @@
 // DTOs de transacao espelhando docs/api-contract.md (secao "Transactions").
 
-import { PaymentMethod, TransactionType } from './enums.model';
+import { PaymentMethod, TransactionSource, TransactionType } from './enums.model';
 
 export interface TransactionResponse {
   transactionId: number; // int32
@@ -10,6 +10,10 @@ export interface TransactionResponse {
   paymentMethod?: PaymentMethod;
   categoryId?: number; // int32
   transactionDate?: string; // date
+  source: TransactionSource; // (novo em ARQ-1) sempre presente; antigas = Manual
+  bankAccountId?: number; // (novo em ARQ-1) int32; so em importadas e enquanto a conta existir
+  externalCategory?: string; // (novo em ARQ-1) so informativo
+  isInternalTransfer: boolean; // (novo em ARQ-1) true = nao entra nos relatorios
 }
 
 export interface TransactionResponseList {
@@ -23,4 +27,15 @@ export interface TransactionRequest {
   paymentMethod?: PaymentMethod;
   categoryId?: number; // int32
   transactionDate?: string; // date, opcional
+  isInternalTransfer?: boolean; // (novo em ARQ-1) opcional, default false na API
+}
+
+/** (novo em ARQ-1) Tipo so do frontend: query params de GET /api/transaction. */
+export interface TransactionFilter {
+  from?: string; // date
+  to?: string; // date
+  type?: TransactionType;
+  categoryId?: number;
+  source?: TransactionSource;
+  bankAccountId?: number;
 }

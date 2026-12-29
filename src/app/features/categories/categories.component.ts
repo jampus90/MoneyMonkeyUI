@@ -2,7 +2,7 @@
 // conforme docs/specs/mvp-3-categorias.md. Autenticacao ja e tratada pelo
 // auth.interceptor.ts entregue no MVP-1.
 
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -43,6 +43,21 @@ export class CategoriesComponent implements OnInit {
 
   createError: string | null = null;
 
+  // UX-11: formulario de criacao sob demanda, em painel inline (fechado por padrao).
+  isFormOpen = false;
+
+  @ViewChild('newCategoryButton', { static: true })
+  private newCategoryButton!: ElementRef<HTMLButtonElement>;
+
+  private nameInputRef?: ElementRef<HTMLInputElement>;
+
+  // Foca o nome sempre que o input passa a existir, ou seja, quando o painel abre.
+  @ViewChild('categoryNameInput')
+  set categoryNameInput(input: ElementRef<HTMLInputElement> | undefined) {
+    this.nameInputRef = input;
+    input?.nativeElement.focus();
+  }
+
   readonly form = this.fb.group({
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(50)]),
     type: this.fb.control<TransactionType | null>(null, Validators.required)
@@ -68,6 +83,23 @@ export class CategoriesComponent implements OnInit {
     });
   }
 
+  // Com o painel ja aberto, nao reseta: apenas devolve o foco ao primeiro campo.
+  openForm(): void {
+    if (this.isFormOpen) {
+      this.nameInputRef?.nativeElement.focus();
+      return;
+    }
+    this.isFormOpen = true;
+  }
+
+  // Cancelar ou sucesso: fecha, reseta, limpa o erro e devolve o foco ao botao do cabecalho.
+  closeForm(): void {
+    this.isFormOpen = false;
+    this.createError = null;
+    this.form.reset({ name: '', type: null });
+    this.newCategoryButton.nativeElement.focus();
+  }
+
   categoryTypeLabel(category: CategoryResponse): string {
     return this.transactionTypeLabels[category.type];
   }
@@ -85,7 +117,7 @@ export class CategoriesComponent implements OnInit {
     this.categoryService.create(payload).subscribe({
       next: (response) => {
         this.categories = [response, ...this.categories];
-        this.form.reset({ name: '', type: null });
+        this.closeForm();
       },
       error: (err: HttpErrorResponse) => {
         this.createError = err.status === 400 ? CREATE_BAD_REQUEST_MESSAGE : CREATE_CONNECTION_ERROR_MESSAGE;

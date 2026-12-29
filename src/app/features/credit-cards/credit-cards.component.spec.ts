@@ -65,6 +65,20 @@ describe('CreditCardsComponent', () => {
     );
   }
 
+  function newButton(): HTMLButtonElement {
+    return fixture.nativeElement.querySelector('.credit-cards-list__new');
+  }
+
+  function panel(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.credit-card-form');
+  }
+
+  // UX-11: o formulario e sob demanda; abre pelo botao do cabecalho.
+  function openPanel(): void {
+    newButton().click();
+    fixture.detectChanges();
+  }
+
   function fillRequiredFields(overrides: {
     name?: string;
     brand?: CardBrand | null;
@@ -82,6 +96,9 @@ describe('CreditCardsComponent', () => {
       creditLimit = ''
     } = overrides;
 
+    if (!panel()) {
+      openPanel();
+    }
     component.form.controls.name.setValue(name);
     component.form.controls.brand.setValue(brand);
     component.form.controls.lastFourDigits.setValue(lastFourDigits);
@@ -348,6 +365,7 @@ describe('CreditCardsComponent', () => {
 
   it('caso de borda: campo "brand" oferece exatamente os 5 valores do contrato, na ordem certa, com rotulos PT-BR', () => {
     fixture.detectChanges();
+    openPanel();
 
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#brand');
     expect(select.tagName).toBe('SELECT');
@@ -376,5 +394,338 @@ describe('CreditCardsComponent', () => {
     submitCreateForm();
 
     expect(creditCardServiceSpy.create).not.toHaveBeenCalled();
+  });
+
+  // --- UX-8: mini cartoes visuais ---
+
+  const BRAND_CLASSES = [
+    'credit-card-item--visa',
+    'credit-card-item--mastercard',
+    'credit-card-item--elo',
+    'credit-card-item--amex',
+    'credit-card-item--outro'
+  ];
+
+  function cardItems(): HTMLElement[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.credit-card-item'));
+  }
+
+  it('UX-8 criterio 1: mascara padronizada "•••• {lastFourDigits}" e nenhum "****" no HTML da lista', () => {
+    setupWithList([{ ...nubankCard, lastFourDigits: '4242' }]);
+
+    expect(rowsText()[0]).toContain('•••• 4242');
+    const listHtml: string = fixture.nativeElement.querySelector('.credit-card-list').innerHTML;
+    expect(listHtml).not.toContain('****');
+  });
+
+  it('UX-8 criterio 2: cada item recebe exatamente a classe de bandeira correspondente ao brand', () => {
+    const brands = [CardBrand.Visa, CardBrand.Mastercard, CardBrand.Elo, CardBrand.Amex, CardBrand.Outro];
+    setupWithList(brands.map((brand, i) => ({ ...interCard, creditCardId: i + 1, brand })));
+
+    const items = cardItems();
+    expect(items.length).toBe(5);
+    items.forEach((item, i) => {
+      const brandClasses = BRAND_CLASSES.filter((c) => item.classList.contains(c));
+      expect(brandClasses).toEqual([BRAND_CLASSES[i]]);
+    });
+  });
+
+  it('UX-8 caso de borda: brand fora de 0-4 recebe classe "--outro" e rotulo "Outro"', () => {
+    setupWithList([{ ...interCard, brand: 99 as CardBrand }]);
+
+    const item = cardItems()[0];
+    expect(item.classList.contains('credit-card-item--outro')).toBeTrue();
+    expect(item.textContent).toContain('Outro');
+  });
+
+  it('UX-8 criterio 3 / UX-11 criterio 26: cor de fundo pela bandeira (Visa azul) e nome em branco', () => {
+    setupWithList([
+      { ...interCard, creditCardId: 1, brand: CardBrand.Visa },
+      { ...interCard, creditCardId: 2, brand: CardBrand.Mastercard }
+    ]);
+
+    const [visa, mastercard] = cardItems();
+    expect(getComputedStyle(visa).backgroundColor).toBe('rgb(31, 58, 147)');
+    expect(getComputedStyle(mastercard).backgroundColor).toBe('rgb(114, 47, 26)');
+    const name: HTMLElement = visa.querySelector('.credit-card-item__name')!;
+    expect(getComputedStyle(name).color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('UX-8 criterio 4: conteudo do mini cartao', () => {
+    setupWithList([
+      {
+        creditCardId: 3,
+        name: 'Cartão Principal',
+        brand: CardBrand.Mastercard,
+        lastFourDigits: '4321',
+        closingDay: 20,
+        dueDay: 5,
+        creditLimit: 8000
+      }
+    ]);
+
+    // CurrencyPipe pt-BR separa "R$" do numero com espaco nao separavel (U+00A0).
+    const text = rowsText()[0].replace(/\u00a0/g, ' ');
+    expect(text).toContain('Cartão Principal');
+    expect(text).toContain('Mastercard');
+    expect(text).toContain('•••• 4321');
+    expect(text).toContain('Fecha dia 20');
+    expect(text).toContain('Vence dia 5');
+    expect(text).toContain('R$ 8.000,00');
+  });
+
+  it('UX-8 criterio 6: link "Ver fatura" com href e aria-label', () => {
+    setupWithList([{ ...nubankCard, creditCardId: 7, name: 'Nubank' }]);
+
+    const link: HTMLAnchorElement = cardItems()[0].querySelector('a')!;
+    expect(link.textContent).toContain('Ver fatura');
+    expect(link.getAttribute('href')!.endsWith('/credit-cards/7')).toBeTrue();
+    expect(link.getAttribute('aria-label')).toBe('Ver fatura do cartão Nubank');
+  });
+
+  it('UX-8 criterio 7: .credit-card-list e um grid com auto-fill de minmax(260px, 1fr) e gap 1rem', () => {
+    setupWithList([nubankCard, interCard]);
+
+    const list: HTMLElement = fixture.nativeElement.querySelector('.credit-card-list');
+    const style = getComputedStyle(list);
+    expect(style.display).toBe('grid');
+    expect(style.rowGap).toBe('16px');
+    expect(style.columnGap).toBe('16px');
+  });
+
+  it('UX-8 criterio 8: estado carregando exibe .loading-state e erro tem role="alert"', () => {
+    const pending = new Subject<{ creditCardResponses: CreditCardResponse[] }>();
+    creditCardServiceSpy.getAll.and.returnValue(pending.asObservable());
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.loading-state')).toBeTruthy();
+
+    pending.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+    const error: HTMLElement = fixture.nativeElement.querySelector('.list-error');
+    expect(error.getAttribute('role')).toBe('alert');
+  });
+
+  // --- UX-8: "Selecione" desabilitada ---
+
+  function brandSelect(): HTMLSelectElement {
+    return fixture.nativeElement.querySelector('#brand');
+  }
+
+  it('UX-8 criterio 9: opcao "Selecione" e disabled e fica selecionada enquanto brand e null', async () => {
+    fixture.detectChanges();
+    openPanel();
+    await fixture.whenStable();
+
+    const select = brandSelect();
+    const placeholder = select.options[0];
+    expect(placeholder.textContent?.trim()).toBe('Selecione');
+    expect(placeholder.disabled).toBeTrue();
+    expect(component.form.controls.brand.value).toBeNull();
+    expect(select.selectedIndex).toBe(0);
+  });
+
+  it('UX-8 criterio 10: submit sem bandeira nao chama POST e exibe "Bandeira é obrigatória"', () => {
+    fixture.detectChanges();
+    fillRequiredFields({ brand: null });
+
+    submitCreateForm();
+
+    expect(creditCardServiceSpy.create).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Bandeira é obrigatória');
+  });
+
+  it('UX-8 criterio 11 / UX-11 criterio 12: apos criar com sucesso, ao reabrir, o select exibe "Selecione"', async () => {
+    fixture.detectChanges();
+    creditCardServiceSpy.create.and.returnValue(of(nubankCard));
+    fillRequiredFields({});
+    fixture.detectChanges();
+    expect(brandSelect().selectedIndex).not.toBe(0);
+
+    submitCreateForm();
+    openPanel();
+    await fixture.whenStable();
+
+    expect(component.form.controls.brand.value).toBeNull();
+    expect(brandSelect().selectedIndex).toBe(0);
+    expect(brandSelect().options[brandSelect().selectedIndex].textContent?.trim()).toBe('Selecione');
+  });
+
+  // --- UX-11: formulario sob demanda (painel inline) ---
+
+  describe('UX-11', () => {
+    function nameInput(): HTMLInputElement {
+      return fixture.nativeElement.querySelector('#name');
+    }
+
+    function typeInto(input: HTMLInputElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function clickSubmit(): void {
+      (fixture.nativeElement.querySelector('.credit-card-form__submit') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
+
+    function expectPanelRightAfterHeader(): void {
+      const form = panel();
+      expect(form).toBeTruthy();
+      expect(form!.previousElementSibling?.classList).toContain('credit-cards-list__header');
+      expect(document.activeElement).toBe(nameInput());
+    }
+
+    it('criterio 8: formulario fechado por padrao e botao do cabecalho com atributos de acessibilidade', () => {
+      setupWithList([nubankCard]);
+
+      expect(panel()).toBeNull();
+      const button = fixture.nativeElement.querySelector(
+        '.credit-cards-list__header .credit-cards-list__new'
+      ) as HTMLButtonElement;
+      expect(button).toBeTruthy();
+      expect(button.getAttribute('type')).toBe('button');
+      expect(button.textContent?.trim()).toBe('+ Novo cartão');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(button.getAttribute('aria-controls')).toBe('credit-card-form');
+    });
+
+    it('criterio 9: clicar no botao abre o painel logo apos o cabecalho e foca #name', () => {
+      setupWithList([nubankCard]);
+
+      openPanel();
+
+      const form = panel()!;
+      expect(form.id).toBe('credit-card-form');
+      expect(form.closest('.credit-cards-list')).toBeTruthy();
+      expectPanelRightAfterHeader();
+      expect(newButton().disabled).toBeFalse();
+      expect(newButton().getAttribute('aria-expanded')).toBe('true');
+      expect(form.querySelector('h2')?.textContent?.trim()).toBe('Novo cartão');
+    });
+
+    it('criterio 10: clicar de novo com o painel aberto nao reseta e foca #name', () => {
+      setupWithList([]);
+      openPanel();
+      typeInto(nameInput(), 'Nubank');
+      newButton().focus();
+
+      openPanel();
+
+      expect(fixture.nativeElement.querySelectorAll('.credit-card-form').length).toBe(1);
+      expect(nameInput().value).toBe('Nubank');
+      expect(document.activeElement).toBe(nameInput());
+    });
+
+    it('criterio 11: Cancelar fecha sem POST, devolve o foco ao botao e reabre com valores iniciais', async () => {
+      setupWithList([]);
+      fillRequiredFields({ creditLimit: '5000' });
+      component.createError = 'erro anterior';
+      fixture.detectChanges();
+
+      const cancel = fixture.nativeElement.querySelector('.credit-card-form__cancel') as HTMLButtonElement;
+      expect(cancel.getAttribute('type')).toBe('button');
+      cancel.click();
+      fixture.detectChanges();
+
+      expect(panel()).toBeNull();
+      expect(creditCardServiceSpy.create).not.toHaveBeenCalled();
+      expect(component.createError).toBeNull();
+      expect(document.activeElement).toBe(newButton());
+
+      openPanel();
+      await fixture.whenStable();
+      expect(component.form.getRawValue()).toEqual({
+        name: '',
+        brand: null,
+        lastFourDigits: '',
+        closingDay: '',
+        dueDay: '',
+        creditLimit: ''
+      });
+      expect(nameInput().value).toBe('');
+      expect(brandSelect().selectedIndex).toBe(0);
+      expect(brandSelect().options[0].textContent?.trim()).toBe('Selecione');
+    });
+
+    it('criterio 12: sucesso adiciona no topo, fecha o painel e foca o botao', () => {
+      setupWithList([nubankCard]);
+      creditCardServiceSpy.create.and.returnValue(of(interCard));
+
+      fillRequiredFields({ name: 'Inter', brand: CardBrand.Visa, lastFourDigits: '5678', closingDay: '5', dueDay: '12' });
+      clickSubmit();
+
+      expect(creditCardServiceSpy.create).toHaveBeenCalled();
+      expect(rowsText()[0]).toContain('Inter');
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(newButton());
+    });
+
+    for (const status of [400, 0]) {
+      it(`criterio 13: erro ${status} mantem o painel aberto com dados e alerta, sem foco no botao`, () => {
+        setupWithList([]);
+        creditCardServiceSpy.create.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+
+        fillRequiredFields({});
+        fixture.detectChanges();
+        nameInput().focus();
+        clickSubmit();
+
+        expect(panel()).toBeTruthy();
+        expect(nameInput().value).toBe('Nubank');
+        expect(panel()!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(component.createError!);
+        expect(document.activeElement).not.toBe(newButton());
+      });
+    }
+
+    it('criterio 14: painel disponivel com a lista carregando', () => {
+      creditCardServiceSpy.getAll.and.returnValue(new Subject<{ creditCardResponses: CreditCardResponse[] }>());
+      fixture.detectChanges();
+
+      openPanel();
+
+      expect(fixture.nativeElement.querySelector('.loading-state')).toBeTruthy();
+      expectPanelRightAfterHeader();
+    });
+
+    it('criterio 14: painel disponivel com a lista vazia', () => {
+      setupWithList([]);
+
+      openPanel();
+
+      expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
+      expectPanelRightAfterHeader();
+    });
+
+    it('criterio 14: painel disponivel com erro na lista', () => {
+      creditCardServiceSpy.getAll.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      fixture.detectChanges();
+
+      openPanel();
+
+      expect(fixture.nativeElement.querySelector('.list-error')).toBeTruthy();
+      expectPanelRightAfterHeader();
+    });
+
+    it('criterio 22: estilo do painel inline (superficie, borda, raio 12px, sem sombra, sem .card)', () => {
+      setupWithList([]);
+      openPanel();
+
+      const style = getComputedStyle(panel()!);
+      expect(style.backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(style.borderTopStyle).toBe('solid');
+      expect(style.borderTopLeftRadius).toBe('12px');
+      expect(style.boxShadow).toBe('none');
+      expect(panel()!.classList).not.toContain('card');
+    });
+
+    it('criterio 23: a pagina tem exatamente um section filho com o painel aberto', () => {
+      setupWithList([]);
+      openPanel();
+
+      const page = fixture.nativeElement.querySelector('.credit-cards-page') as HTMLElement;
+      const sections = Array.from(page.children).filter((el) => el.tagName === 'SECTION');
+      expect(sections.length).toBe(1);
+      expect(sections[0].classList).toContain('credit-cards-list');
+    });
   });
 });

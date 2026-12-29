@@ -18,9 +18,11 @@
 .nav-bar__logo {
   width: 2rem;
   height: 2rem;
-  border-radius: 50%;
-  background: var(--mm-color-accent);
   flex-shrink: 0;
+
+  svg {
+    display: block;
+  }
 }
 
 .nav-bar__wordmark {
@@ -34,6 +36,22 @@
   align-items: center;
   gap: 1.5rem;
   flex-wrap: wrap;
+}
+
+// FE-2: de 960px a 1279px a barra com 6 links, CTA, avatar e Sair precisa caber numa linha.
+@media (min-width: 960px) and (max-width: 1279.98px) {
+  .nav-bar {
+    gap: 1rem;
+    padding-inline: 1rem;
+  }
+
+  .nav-bar__links {
+    gap: 0.875rem;
+  }
+
+  .nav-bar__actions {
+    gap: 0.75rem;
+  }
 }
 
 .nav-bar__link {
@@ -74,5 +92,81 @@
   &:focus-visible {
     outline: 2px solid var(--mm-color-primary);
     outline-offset: 2px;
+  }
+}
+
+// UX-9: CTA, bloco de usuario e Sair agrupados a direita.
+.nav-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.nav-bar__cta {
+  display: inline-block;
+  background: var(--mm-color-primary);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: var(--mm-radius-pill);
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--mm-color-primary-dark);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary-dark);
+    outline-offset: 2px;
+  }
+}
+
+// UX-10: em /transactions o CTA some sem deslocar os links (continua ocupando o espaco;
+// visibility: hidden tira da ordem de tabulacao e da arvore de acessibilidade).
+.nav-bar__cta--hidden {
+  visibility: hidden;
+}
+
+.nav-bar__user {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav-bar__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--mm-color-accent);
+  // UX-10: texto escuro sobre o dourado (4.52:1, AA); branco dava 3.38:1.
+  color: var(--mm-color-text);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  flex-shrink: 0;
+}
+
+.nav-bar__user-name {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--mm-color-text);
+
+  // Abaixo de 1280px o nome some visualmente; o avatar fica. FE-2: com 6 links, o nome
+  // visivel so cabe numa linha a partir de 1280px (antes era 960px).
+  @media (max-width: 1279.98px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }

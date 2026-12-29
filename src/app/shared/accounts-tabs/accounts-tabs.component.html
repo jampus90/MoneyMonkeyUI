@@ -1,0 +1,15 @@
+<nav class="accounts-tabs" aria-label="Contas e investimentos">
+  <a
+    class="accounts-tabs__link"
+    routerLink="/accounts"
+    routerLinkActive="accounts-tabs__link--active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >Contas</a>
+  <a
+    class="accounts-tabs__link"
+    routerLink="/accounts/investments"
+    routerLinkActive="accounts-tabs__link--active"
+    ariaCurrentWhenActive="page"
+  >Investimentos</a>
+</nav>

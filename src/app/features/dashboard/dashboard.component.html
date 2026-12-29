@@ -1,67 +1,313 @@
 <div class="dashboard-page">
-  <header class="dashboard-greeting card">
-    <span class="dashboard-greeting__mascot" aria-hidden="true"></span>
-    <div class="dashboard-greeting__text">
-      <p class="dashboard-greeting__hello">{{ greetingText }}</p>
-      <p class="dashboard-greeting__date">{{ formattedDate }}</p>
-    </div>
+  <header class="dashboard-header">
+    <p class="dashboard-hero__line">
+      <span class="dashboard-hero__greeting">{{ greetingText }}</span> —
+      <span class="dashboard-hero__date">{{ formattedDate }}</span>
+    </p>
+    <app-month-picker [value]="selectedMonth" [max]="maxMonth" (valueChange)="onMonthChange($event)" />
   </header>
 
-  <section class="dashboard-balance card">
-    <h2 class="dashboard-balance__title">Saldo total</h2>
-    @if (isLoadingTransactions) {
-      <p class="loading-state">Carregando...</p>
-    } @else if (transactionsError) {
-      <p class="dashboard-balance__error" role="alert">{{ transactionsError }}</p>
-    } @else {
-      <p class="dashboard-balance__value">{{ saldoTotal | currency:'BRL' }}</p>
+  <section class="dashboard-hero" aria-labelledby="dashboard-hero-title">
+    <h2 class="dashboard-hero__label" id="dashboard-hero-title">Resultado acumulado</h2>
+    @switch (summary.status) {
+      @case ('loading') {
+        <p class="loading-state">Carregando...</p>
+      }
+      @case ('error') {
+        <div class="dashboard-hero__error-box">
+          <p class="dashboard-hero__error" role="alert">Não foi possível carregar o resumo do mês.</p>
+          <button type="button" class="dashboard-retry" (click)="reloadSummary()">Tentar novamente</button>
+        </div>
+      }
+      @case ('success') {
+        <p class="dashboard-hero__balance">{{ summary.data.accumulatedBalance | brl }}</p>
+      }
     }
+    <p class="dashboard-hero__caption">tudo o que está registrado no app até o fim de {{ selectedMonthLabel }}</p>
   </section>
 
-  <section class="dashboard-cards card">
-    <h2 class="dashboard-cards__title">Cartões · limite total</h2>
-    @if (isLoadingCards) {
-      <p class="loading-state">Carregando...</p>
-    } @else if (cardsError) {
-      <p class="dashboard-cards__error" role="alert">{{ cardsError }}</p>
-    } @else {
-      <p class="dashboard-cards__count">{{ cardsCount }}</p>
-      <p class="dashboard-cards__limit">{{ cardsLimitTotal | currency:'BRL' }}</p>
-    }
-  </section>
+  <section class="dashboard-summary" aria-labelledby="dashboard-summary-title">
+    <h2 class="visually-hidden" id="dashboard-summary-title">Resumo do mês</h2>
 
-  <section class="dashboard-recent card">
-    <div class="dashboard-recent__header">
-      <h2 class="dashboard-recent__title">Transações recentes</h2>
-      <a class="dashboard-recent__link" routerLink="/transactions">ver todas</a>
-    </div>
-
-    @if (isLoadingTransactions) {
-      <p class="loading-state">Carregando...</p>
-    } @else if (transactionsError) {
-      <p class="dashboard-recent__error" role="alert">{{ transactionsError }}</p>
-    } @else if (recentTransactions.length === 0) {
-      <p class="empty-state">Nenhuma transação recente</p>
-    } @else {
-      <ul class="dashboard-recent__list">
-        @for (transaction of recentTransactions; track transaction.transactionId) {
-          <li class="dashboard-recent__item">
-            <div class="dashboard-recent__info">
-              <span class="dashboard-recent__name">{{ transaction.transactionName }}</span>
-              @if (transaction.categoryId != null) {
-                <span class="dashboard-recent__category">{{ categoryName(transaction) }}</span>
-              }
-            </div>
-            <span
-              class="dashboard-recent__value"
-              [class.dashboard-recent__value--positive]="transaction.type === TransactionType.Entrada"
-              [class.dashboard-recent__value--negative]="transaction.type === TransactionType.Saida"
-            >
-              {{ transaction.value | currency:'BRL' }}
-            </span>
-          </li>
+    <a class="dashboard-summary__card dashboard-summary__card--entradas" routerLink="/transactions">
+      <h3 class="dashboard-summary__label">Entradas do mês</h3>
+      @switch (summary.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
         }
-      </ul>
-    }
+        @case ('error') {
+          <p class="dashboard-summary__value">—</p>
+        }
+        @case ('success') {
+          @let incomeChange = changeView(summary.data.incomeChangePercent, summary.data);
+          <p class="dashboard-summary__value dashboard-summary__value--positive">{{ summary.data.totalIncome | brl }}</p>
+          <p class="dashboard-summary__meta dashboard-summary__change" [attr.aria-label]="incomeChange.ariaLabel">{{ incomeChange.text }}</p>
+        }
+      }
+    </a>
+
+    <a class="dashboard-summary__card dashboard-summary__card--saidas" routerLink="/transactions">
+      <h3 class="dashboard-summary__label">Saídas do mês</h3>
+      @switch (summary.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-summary__value">—</p>
+        }
+        @case ('success') {
+          @let expenseChange = changeView(summary.data.expenseChangePercent, summary.data);
+          <p class="dashboard-summary__value dashboard-summary__value--negative">{{ summary.data.totalExpense | brl }}</p>
+          <p class="dashboard-summary__meta dashboard-summary__change" [attr.aria-label]="expenseChange.ariaLabel">{{ expenseChange.text }}</p>
+          @if (summary.data.creditCardExpense > 0) {
+            <p class="dashboard-summary__meta">inclui {{ summary.data.creditCardExpense | brl }} de faturas de cartão</p>
+          }
+        }
+      }
+    </a>
+
+    <a class="dashboard-summary__card dashboard-summary__card--resultado" routerLink="/reports">
+      <h3 class="dashboard-summary__label">Resultado do mês</h3>
+      @switch (summary.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-summary__value">—</p>
+        }
+        @case ('success') {
+          <p
+            class="dashboard-summary__value"
+            [class.dashboard-summary__value--positive]="summary.data.balance > 0"
+            [class.dashboard-summary__value--negative]="summary.data.balance < 0"
+          >{{ summary.data.balance | signedBrl }}</p>
+          <p class="dashboard-summary__meta">{{ launchCountLabel(summary.data.transactionCount) }}</p>
+        }
+      }
+    </a>
   </section>
+
+  <div class="dashboard-grid">
+    <!-- FE-6 (secao I): patrimonio atual, pedido no ngOnInit junto com as demais secoes. -->
+    <section class="dashboard-networth card" aria-labelledby="dashboard-networth-title">
+      <div class="dashboard-card__header">
+        <h2 class="dashboard-card__title" id="dashboard-networth-title">Patrimônio total</h2>
+        @if (netWorth.status === 'success' && netWorth.data.oldestUpdatedAt && netWorth.data.investmentAllocation.length > 0) {
+          <a class="dashboard-card__link" routerLink="/accounts/investments">ver investimentos</a>
+        }
+      </div>
+      @switch (netWorth.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-card__error" role="alert">Não foi possível carregar seu patrimônio.</p>
+          <button type="button" class="dashboard-retry" (click)="reloadNetWorth()">Tentar novamente</button>
+        }
+        @case ('success') {
+          @if (!netWorth.data.oldestUpdatedAt) {
+            <p class="empty-state">Conecte um banco para ver aqui o seu patrimônio.</p>
+            <a class="dashboard-card__link" routerLink="/accounts">Ir para Contas</a>
+          } @else {
+            <p
+              class="dashboard-accounts__total dashboard-networth__total"
+              [class.dashboard-networth__total--negative]="netWorth.data.netWorth < 0"
+            >{{ netWorth.data.netWorth | brl }}</p>
+            <dl class="dashboard-networth__breakdown">
+              <div>
+                <dt>Contas</dt>
+                <dd>{{ netWorth.data.accountsBalance | brl }}</dd>
+              </div>
+              <div>
+                <dt>Investimentos</dt>
+                <dd>{{ netWorth.data.investmentsBalance | brl }}</dd>
+              </div>
+            </dl>
+            @if (netWorth.data.creditCardBalance > 0) {
+              <p class="dashboard-accounts__cards dashboard-networth__cards">
+                Fatura de cartão em aberto: {{ netWorth.data.creditCardBalance | brl }} (não descontada do patrimônio)
+              </p>
+            }
+            @if (netWorth.data.investmentAllocation.length > 0) {
+              <app-allocation-bars
+                [allocation]="netWorth.data.investmentAllocation"
+                [limit]="netWorthAllocationLimit"
+              />
+            }
+          }
+          @if (netWorthStale) {
+            <p class="dashboard-networth__notice dashboard-networth__notice--stale" role="status">
+              <span class="dashboard-networth__notice-text">{{ netWorthStale.text }}</span>
+              @if (netWorthStale.showLink) {
+                <a class="dashboard-card__link" routerLink="/accounts">Ver conexões</a>
+              }
+            </p>
+          }
+          @if (netWorthNonBrl) {
+            <p class="dashboard-networth__notice dashboard-networth__notice--currency" role="status">{{ netWorthNonBrl }}</p>
+          }
+        }
+      }
+    </section>
+
+    <section class="dashboard-accounts card" aria-labelledby="dashboard-accounts-title">
+      <div class="dashboard-card__header">
+        <h2 class="dashboard-card__title" id="dashboard-accounts-title">Saldo em contas</h2>
+        @if (accounts.status === 'success' && accounts.data.bankAccountResponses.length > 0) {
+          <a class="dashboard-card__link" routerLink="/accounts">ver contas</a>
+        }
+      </div>
+      @switch (accounts.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-card__error" role="alert">Não foi possível carregar suas contas.</p>
+        }
+        @case ('success') {
+          @if (accounts.data.bankAccountResponses.length === 0) {
+            <p class="empty-state">Conecte um banco para ver aqui o saldo real das suas contas.</p>
+            <a class="dashboard-card__link" routerLink="/accounts">Ir para Contas</a>
+          } @else {
+            <p class="dashboard-accounts__total">{{ accounts.data.totalBalance | brl }}</p>
+            <p class="dashboard-card__caption">saldo informado pelos bancos conectados</p>
+            <ul class="dashboard-accounts__list">
+              @for (account of nonCardAccounts(accounts.data); track account.bankAccountId) {
+                <li class="dashboard-accounts__item">
+                  <span class="dashboard-accounts__info">
+                    <span class="dashboard-accounts__name">{{ account.name }}</span>
+                    <span class="dashboard-accounts__institution">{{ account.institutionName }}</span>
+                  </span>
+                  <span class="dashboard-accounts__balance">{{ account.balance | brl }}</span>
+                </li>
+              }
+            </ul>
+            @if (accounts.data.creditCardBalance > 0) {
+              <p class="dashboard-accounts__cards">Faturas de cartões conectados: {{ accounts.data.creditCardBalance | brl }}</p>
+            }
+          }
+        }
+      }
+    </section>
+
+    <section class="dashboard-commitment card" aria-labelledby="dashboard-commitment-title">
+      <div class="dashboard-card__header">
+        <h2 class="dashboard-card__title" id="dashboard-commitment-title">Próximas faturas</h2>
+      </div>
+      @switch (commitment.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-card__error" role="alert">Não foi possível carregar as próximas faturas.</p>
+        }
+        @case ('success') {
+          @if (commitment.data.cards.length === 0) {
+            <p class="empty-state">Nenhum cartão cadastrado.</p>
+            <a class="dashboard-card__link" routerLink="/credit-cards">Cadastrar cartão</a>
+          } @else {
+            @if (commitment.data.months.length === 0) {
+              <p class="empty-state">Nenhuma fatura futura.</p>
+            } @else {
+              <ul class="dashboard-commitment__list">
+                @for (month of visibleCommitmentMonths(commitment.data); track month.year * 100 + month.month) {
+                  <li class="dashboard-commitment__month">
+                    <span class="dashboard-commitment__row">
+                      <span class="dashboard-commitment__label">{{ commitmentMonthLabel(month) }}</span>
+                      <span class="dashboard-commitment__value">{{ month.totalValue | brl }}</span>
+                    </span>
+                    <span class="dashboard-commitment__cards">{{ commitmentCardsLabel(month) }}</span>
+                  </li>
+                }
+              </ul>
+              <p class="dashboard-commitment__total">Total comprometido: {{ commitment.data.totalValue | brl }}</p>
+            }
+            <p class="dashboard-card__links">
+              <a class="dashboard-card__link" routerLink="/credit-cards">ver cartões</a>
+              <a class="dashboard-card__link" routerLink="/reports">ver relatório</a>
+            </p>
+          }
+        }
+      }
+    </section>
+
+    <section class="dashboard-categories card" aria-labelledby="dashboard-categories-title">
+      <div class="dashboard-card__header">
+        <div>
+          <h2 class="dashboard-card__title" id="dashboard-categories-title">Onde você mais gastou</h2>
+          <p class="dashboard-categories__subtitle">{{ selectedMonthLabel }}</p>
+        </div>
+        <a class="dashboard-card__link" routerLink="/reports">ver relatório completo</a>
+      </div>
+      @switch (categories.status) {
+        @case ('loading') {
+          <p class="loading-state">Carregando...</p>
+        }
+        @case ('error') {
+          <p class="dashboard-card__error" role="alert">Não foi possível carregar os gastos por categoria.</p>
+        }
+        @case ('success') {
+          @if (categories.data.categories.length === 0) {
+            <p class="empty-state">Nenhum gasto registrado em {{ selectedMonthLabel }}.</p>
+          } @else {
+            <app-category-bars
+              [categories]="categories.data.categories"
+              [type]="TransactionType.Saida"
+              [limit]="topCategoriesLimit"
+            />
+            @if (otherCategoriesLabel(categories.data); as others) {
+              <p class="dashboard-categories__more">{{ others }}</p>
+            }
+          }
+        }
+      }
+    </section>
+
+    <section class="dashboard-recent card" aria-labelledby="dashboard-recent-title">
+      <div class="dashboard-recent__header">
+        <h2 class="dashboard-recent__title" id="dashboard-recent-title">Transações de {{ selectedMonthLabel }}</h2>
+        <a class="dashboard-recent__link" routerLink="/transactions">ver todas</a>
+      </div>
+
+      @if (isLoadingTransactions) {
+        <p class="loading-state">Carregando...</p>
+      } @else if (transactionsError) {
+        <p class="dashboard-recent__error" role="alert">{{ transactionsError }}</p>
+      } @else if (recentTransactions.length === 0) {
+        <p class="empty-state">Nenhuma transação em {{ selectedMonthLabel }}.</p>
+      } @else {
+        <ul class="dashboard-recent__list">
+          @for (transaction of recentTransactions; track transaction.transactionId) {
+            <li class="dashboard-recent__item">
+              <span
+                class="dashboard-recent__marker"
+                [class.dashboard-recent__marker--entrada]="transaction.type === TransactionType.Entrada"
+                [class.dashboard-recent__marker--saida]="transaction.type === TransactionType.Saida"
+                aria-hidden="true"
+              ></span>
+              <div class="dashboard-recent__info">
+                <span class="dashboard-recent__name">{{ transaction.transactionName }}</span>
+                <span class="dashboard-recent__meta">
+                  @if (transaction.categoryId != null) {
+                    <span class="dashboard-recent__category">{{ categoryName(transaction) }} · </span>
+                  }
+                  <span class="dashboard-recent__date">{{ transaction.transactionDate | date:'dd/MM' }}</span>
+                </span>
+                @if (transaction.isInternalTransfer) {
+                  <span class="dashboard-recent__internal" title="Não entra nos totais nem nos relatórios">Transferência interna</span>
+                }
+              </div>
+              <span
+                class="dashboard-recent__value"
+                [class.dashboard-recent__value--positive]="transaction.type === TransactionType.Entrada"
+                [class.dashboard-recent__value--negative]="transaction.type === TransactionType.Saida"
+              >
+                {{ transactionSign(transaction) }} {{ transaction.value | currency:'BRL' }}
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
 </div>

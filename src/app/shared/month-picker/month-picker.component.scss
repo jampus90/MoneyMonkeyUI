@@ -1,0 +1,47 @@
+.month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--mm-color-surface);
+  border: 1px solid var(--mm-color-border);
+  border-radius: var(--mm-radius-pill);
+  padding: 0.25rem;
+}
+
+.month-picker__label {
+  min-width: 10.5rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--mm-color-text);
+}
+
+.month-picker__button {
+  // FE-5 (QA-07): alvo de toque minimo de 44x44 px; o visual continua circular.
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mm-color-primary);
+  font-family: inherit;
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--mm-color-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mm-color-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    color: var(--mm-color-text-muted);
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}

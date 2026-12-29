@@ -1,0 +1,19 @@
+<ul class="allocation-bars">
+  @for (bar of bars(); track bar.item.type) {
+    <li class="allocation-bars__item">
+      <div class="allocation-bars__text">
+        <span class="allocation-bars__name">{{ bar.label }}</span>
+        <span class="allocation-bars__values">
+          <span class="allocation-bars__value">{{ bar.item.balance | currency: 'BRL' }}</span>
+          <span class="allocation-bars__percent">{{ bar.item.percentage | number: '1.1-1' }}%</span>
+        </span>
+      </div>
+      <div class="allocation-bars__track" aria-hidden="true">
+        <div class="allocation-bars__fill" [style.width.%]="bar.widthPercent"></div>
+      </div>
+    </li>
+  }
+</ul>
+@if (moreLabel(); as more) {
+  <p class="allocation-bars__more">{{ more }}</p>
+}

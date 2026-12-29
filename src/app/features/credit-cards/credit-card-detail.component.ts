@@ -4,7 +4,7 @@
 // auth.interceptor.ts entregue no MVP-1. Acessada via link "Ver fatura" adicionado
 // a cada item da listagem em credit-cards.component.html (rota credit-cards/:creditCardId).
 
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -38,6 +38,23 @@ const CARD_BRAND_LABELS: Record<CardBrand, string> = {
   [CardBrand.Amex]: 'Amex',
   [CardBrand.Outro]: 'Outro'
 };
+
+// Nomes dos meses por extenso (UX-8, abordagem 3) indexados por invoiceMonth - 1. Sem
+// construir Date, para evitar dependencia de fuso/locale.
+const MONTH_NAMES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro'
+];
 
 // Valida totalValue > 0 (criterio 6). Controle vazio e responsabilidade do Validators.required.
 function positiveValueValidator(control: AbstractControl): ValidationErrors | null {
@@ -103,6 +120,21 @@ export class CreditCardDetailComponent implements OnInit {
   invoiceError: string | null = null;
 
   createError: string | null = null;
+
+  // UX-11: formulario de compra sob demanda, em painel inline (fechado por padrao).
+  isFormOpen = false;
+
+  @ViewChild('newPurchaseButton', { static: true })
+  private newPurchaseButton!: ElementRef<HTMLButtonElement>;
+
+  private descriptionInputRef?: ElementRef<HTMLInputElement>;
+
+  // Foca a descricao sempre que o input passa a existir, ou seja, quando o painel abre.
+  @ViewChild('purchaseDescriptionInput')
+  set purchaseDescriptionInput(input: ElementRef<HTMLInputElement> | undefined) {
+    this.descriptionInputRef = input;
+    input?.nativeElement.focus();
+  }
 
   categories: CategoryResponse[] = [];
 
@@ -176,6 +208,30 @@ export class CreditCardDetailComponent implements OnInit {
     });
   }
 
+  // Com o painel ja aberto, nao reseta: apenas devolve o foco ao primeiro campo.
+  openForm(): void {
+    if (this.isFormOpen) {
+      this.descriptionInputRef?.nativeElement.focus();
+      return;
+    }
+    this.isFormOpen = true;
+  }
+
+  // Cancelar ou sucesso: fecha, reseta, limpa o erro e devolve o foco ao botao do cabecalho.
+  closeForm(): void {
+    this.isFormOpen = false;
+    this.createError = null;
+    this.form.reset({
+      description: '',
+      totalValue: '',
+      purchaseDate: '',
+      installmentsCount: '',
+      categoryId: null,
+      isSubscription: false
+    });
+    this.newPurchaseButton.nativeElement.focus();
+  }
+
   previousMonth(): void {
     if (!this.invoice) {
       return;
@@ -207,6 +263,13 @@ export class CreditCardDetailComponent implements OnInit {
     return { month: newMonth, year: newYear };
   }
 
+  // "Dezembro de 2026" (UX-8, criterios 12/13). Mes fora de 1-12 cai no fallback
+  // numerico "{mes}/{ano}" (caso de borda).
+  invoiceMonthLabel(invoice: CreditCardInvoiceResponse): string {
+    const name = MONTH_NAMES[invoice.invoiceMonth - 1];
+    return name ? `${name} de ${invoice.invoiceYear}` : `${invoice.invoiceMonth}/${invoice.invoiceYear}`;
+  }
+
   // Notacao "installmentNumber/installmentsCount" (ex.: "3/12") para cada linha da fatura
   // (decisao de escopo 2) - sem agrupamento de parcelas da mesma compra.
   installmentLabel(installment: CreditCardInstallmentResponse): string {
@@ -228,14 +291,7 @@ export class CreditCardDetailComponent implements OnInit {
         // Resposta e um unico CreditCardInstallmentResponse (mesmo com installmentsCount
         // > 1) - nunca usada como lista completa das parcelas criadas (criterio 10). A
         // lista exibida vem exclusivamente do proximo GET da fatura abaixo.
-        this.form.reset({
-          description: '',
-          totalValue: '',
-          purchaseDate: '',
-          installmentsCount: '',
-          categoryId: null,
-          isSubscription: false
-        });
+        this.closeForm();
         this.loadInvoice(this.invoice?.invoiceMonth, this.invoice?.invoiceYear);
       },
       error: (err: HttpErrorResponse) => {

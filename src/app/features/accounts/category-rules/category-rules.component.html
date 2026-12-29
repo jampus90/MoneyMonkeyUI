@@ -1,0 +1,100 @@
+<div class="rules__header">
+  <h2 id="rules-title" class="section-title">Regras de categoria</h2>
+  <button
+    #newRuleButton
+    type="button"
+    class="rules__new"
+    [attr.aria-expanded]="isFormOpen"
+    aria-controls="category-rule-form"
+    (click)="openForm()"
+  >+ Nova regra</button>
+</div>
+
+<p class="rules__info">
+  As regras valem só para transações importadas a partir de agora. Elas não mudam transações que já estão no app.
+</p>
+
+@if (isFormOpen) {
+  <section class="rule-form" id="category-rule-form" aria-labelledby="rule-form-title">
+    <h3 id="rule-form-title" class="rule-form__title">Nova regra</h3>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="field">
+        <label for="rule-pattern">Descrição contém</label>
+        <input #patternInput id="rule-pattern" type="text" formControlName="pattern" [attr.maxlength]="maxLength" />
+        @if (form.controls.pattern.hasError('maxlength') && form.controls.pattern.touched) {
+          <span class="field-error">Máximo de 100 caracteres</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="rule-external-category">Categoria do banco</label>
+        <input
+          id="rule-external-category"
+          type="text"
+          formControlName="externalCategory"
+          [attr.maxlength]="maxLength"
+          aria-describedby="rule-external-category-help"
+        />
+        <span id="rule-external-category-help" class="field-help">Ex.: Groceries, Eating out — como o banco classifica a transação.</span>
+        @if (form.controls.externalCategory.hasError('maxlength') && form.controls.externalCategory.touched) {
+          <span class="field-error">Máximo de 100 caracteres</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="rule-category">Categoria</label>
+        <select id="rule-category" formControlName="categoryId">
+          <option [ngValue]="null">Selecione</option>
+          @for (category of categories; track category.categoryId) {
+            <option [ngValue]="category.categoryId">{{ categoryOptionLabel(category) }}</option>
+          }
+        </select>
+        @if (form.controls.categoryId.hasError('required') && form.controls.categoryId.touched) {
+          <span class="field-error">Categoria é obrigatória</span>
+        }
+      </div>
+
+      @if (form.hasError('noCriterion') && form.touched) {
+        <p class="form-error">Informe um trecho da descrição ou uma categoria do banco.</p>
+      }
+
+      @if (saveError) {
+        <p class="form-error" role="alert">{{ saveError }}</p>
+      }
+
+      <div class="rule-form__actions">
+        <button type="button" class="rule-form__cancel" (click)="closeForm()">Cancelar</button>
+        <button type="submit" class="rule-form__submit" [disabled]="isSaving">Salvar regra</button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (loadError) {
+  <p class="list-error" role="alert">{{ loadError }}</p>
+  <button type="button" class="retry-button" (click)="loadRules()">Tentar novamente</button>
+} @else if (rules === null) {
+  <p class="loading-state">Carregando...</p>
+} @else if (rules.length === 0) {
+  <p class="empty-state">Nenhuma regra criada. Transações importadas sem regra ficam como “Sem categoria”.</p>
+} @else {
+  <ul class="rules__list">
+    @for (rule of rules; track rule.categoryRuleId) {
+      <li class="rule">
+        <span class="rule__text">{{ ruleText(rule) }}</span>
+        <button
+          type="button"
+          class="rule__remove"
+          [attr.data-rule-id]="rule.categoryRuleId"
+          [disabled]="removingIds.has(rule.categoryRuleId)"
+          [attr.aria-label]="'Remover regra: ' + ruleText(rule)"
+          (click)="remove(rule)"
+        >Remover</button>
+        @if (removeErrors.get(rule.categoryRuleId); as error) {
+          <p class="rule__error" role="alert">{{ error }}</p>
+        }
+      </li>
+    }
+  </ul>
+}
