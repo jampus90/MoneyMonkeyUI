@@ -216,8 +216,14 @@ Datas inválidas (não `yyyy-MM-dd`) → 400 ProblemDetails **(ajustado pós-imp
   bankAccountId?: number;           // (novo em ARQ-1) int32; só em transações importadas e enquanto a conta existir
   externalCategory?: string;        // (novo em ARQ-1) categoria crua do provedor Open Finance (ex.: "Groceries"); só informativo
   isInternalTransfer: boolean;      // (novo em ARQ-1) true = movimentação entre contas próprias / pagamento de fatura
+  isPending: boolean;               // (novo em 2026-12-29) compra de cartão importada, ainda em fatura não fechada
+  installmentNumber?: number;       // (novo em 2026-12-29) cartão importado: parcela "3" de "3 de 10"
+  installmentsCount?: number;       // (novo em 2026-12-29)
 }
 ```
+
+**(novo em 2026-12-29)** Compras do cartão importado contam no **dia da compra**; cada parcela seguinte, no seu próprio mês. Parcelas
+com data futura não entram nesta lista nem nos relatórios até a data chegar (só nas faturas).
 
 **Response 400**: quando `categoryId` não pertence ao usuário autenticado.
 
@@ -567,6 +573,7 @@ Gera o token de curta duração que o widget de conexão do provedor precisa.
 {
   provider: OpenFinanceProviderType;
   accessToken: string;               // repassar ao widget; não guardar
+  itemId?: string | null;            // (novo em 2026-12-29) só com bankConnectionId: id da conexão no provedor, a repassar ao widget (Pluggy: updateItem)
   expiresAt?: string | null;         // date-time; (ajustado pós-implementação) Fake: agora + 30 min; Pluggy: sempre null
 }                                    // (a resposta da Pluggy não traz expiração — gerar um token novo a cada abertura do widget)
 ```
@@ -595,7 +602,7 @@ Idempotente: se o usuário já tem conexão com o mesmo `itemId` **no provedor a
 informar que o item precisa de ação ou está com erro, volta 200 com `status = AcaoNecessaria | Erro` e `statusMessage`.
 
 **Response 400** `{ message }`: `itemId` vazio/só espaços (`"Informe o identificador da conexão (itemId)."`), desconhecido
-no provedor ou pertencente a outro usuário (`"Conexão não encontrada no provedor Open Finance."`). `itemId` ausente ou com
+no provedor, pertencente a outro usuário ou, exceto no `Fake`, sem usuário identificado pelo provedor (ajustado em 2026-12-29) (`"Conexão não encontrada no provedor Open Finance."`). `itemId` ausente ou com
 mais de 100 caracteres → 400 **ProblemDetails** (ajustado pós-implementação).
 **Response 409**: Open Finance não configurado. **Response 502**: falha ao falar com o provedor.
 **(ajustado pós-implementação)** Se a falha (502) ocorrer **durante a primeira sincronização**, a conexão **já foi gravada**
@@ -646,7 +653,7 @@ Sincroniza agora: atualiza status do item, contas/saldos e importa transações 
   transactionsCreated: number;
   transactionsUpdated: number;       // já existiam (mesmo id externo) e mudaram valor/data/descrição, ou foram
                                      // religadas à conta (bankAccountId estava null) (ajustado pós-implementação)
-  transactionsSkipped: number;       // duplicadas sem mudança ou pendentes (não lançadas)
+  transactionsSkipped: number;       // duplicadas sem mudança ou pendentes de conta (pendentes de cartão são importadas)
   investmentsCreated: number;        // (novo em ARQ-2) posições de investimento novas
   investmentsUpdated: number;        // (novo em ARQ-2) posições já existentes atualizadas
   investmentsClosed: number;         // (novo em ARQ-2) posições ativas que sumiram do provedor → status Encerrado
@@ -759,7 +766,8 @@ Contas bancárias importadas via Open Finance (de todas as conexões do usuário
 {
   bankAccountResponses: BankAccountResponse[];  // ordenado por institutionName, depois name
   totalBalance: number;              // soma de balance das contas Corrente, Poupanca e Outro
-  creditCardBalance: number;         // soma de balance das contas CartaoCredito (fatura em aberto / dívida, positivo)
+  creditCardBalance: number;         // soma de balance das contas CartaoCredito (dívida, positivo). Em bancos do Open Finance regulado é o
+                                     // limite utilizado (inclui parcelas futuras), não a fatura em aberto
 }
 ```
 
@@ -775,8 +783,45 @@ Contas bancárias importadas via Open Finance (de todas as conexões do usuário
   balance: number;                   // pode ser negativo (cheque especial)
   currencyCode: string;              // ex.: "BRL"
   updatedAt: string;                 // date-time da última atualização do saldo
+  creditLimit?: number | null;       // (novo em 2026-12-29) só CartaoCredito, quando o banco informa
+  billClosingDate?: string | null;   // (novo em 2026-12-29) date; fechamento da fatura atual, quando o banco informa
+  billDueDate?: string | null;       // (novo em 2026-12-29) date; vencimento da fatura atual, quando o banco informa
 }
 ```
+
+### `GET /api/accounts/{bankAccountId}/fatura?month=&year=` [auth] (novo em 2026-12-29)
+
+Fatura de um cartão **importado** (conta `CartaoCredito`). Mês/ano são os do **vencimento**. Sem `month`/`year`: a fatura aberta.
+
+**Response 200** `ImportedCardInvoiceResponse`
+```ts
+{
+  bankAccountId: number;
+  invoiceMonth: number;              // mês do vencimento
+  invoiceYear: number;
+  status: CardInvoiceStatus;
+  closingDate: string;               // date
+  dueDate: string;                   // date
+  datesEstimated: boolean;           // true = o banco não informou as duas datas desta fatura; calculadas pelas demais
+  totalValue: number;                // total do banco quando totalFromBank; senão, itemsTotal
+  itemsTotal: number;                // compras menos estornos dos items
+  totalFromBank: boolean;
+  minimumPayment?: number | null;
+  items: {
+    transactionId?: number | null;   // null = parcela prevista
+    description: string;
+    categoryId?: number | null;
+    externalCategory?: string | null;
+    purchaseDate: string;            // date da compra original
+    installmentNumber?: number | null;
+    installmentsCount?: number | null;
+    value: number;                   // negativo = estorno
+    isForecast: boolean;             // true = parcela futura calculada ("3 de 10"), ainda não informada pelo banco
+  }[];                               // ordenado por purchaseDate desc
+}
+```
+Pagamentos de fatura não aparecem em `items`. **Response 400**: só um de `month`/`year`, ou fora de 1–12 / 2000–2100.
+**Response 404**: conta inexistente, de outro usuário ou que não é cartão.
 
 ---
 
@@ -963,6 +1008,13 @@ enum InvestmentType {
   Coe = 5,
   Previdencia = 6,     // PGBL / VGBL
   Outro = 7,
+}
+
+// (novo em 2026-12-29)
+enum CardInvoiceStatus {
+  Aberta = 0,
+  Fechada = 1,
+  Futura = 2,
 }
 
 // (novo em ARQ-2)

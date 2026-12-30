@@ -6,6 +6,9 @@ export interface OpenFinanceConnectResult {
 }
 
 export abstract class OpenFinanceConnectAdapter {
-  /** Abre o widget com o token de `POST /api/open-finance/connect-token`. `null` = usuario cancelou. */
-  abstract open(accessToken: string): Promise<OpenFinanceConnectResult | null>;
+  /**
+   * Abre o widget com o token de `POST /api/open-finance/connect-token`. `null` = usuario cancelou.
+   * `updateItemId`: item a atualizar, ao reconectar (ConnectTokenResponse.itemId).
+   */
+  abstract open(accessToken: string, updateItemId?: string | null): Promise<OpenFinanceConnectResult | null>;
 }

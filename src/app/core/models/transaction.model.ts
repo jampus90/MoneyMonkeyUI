@@ -14,6 +14,9 @@ export interface TransactionResponse {
   bankAccountId?: number; // (novo em ARQ-1) int32; so em importadas e enquanto a conta existir
   externalCategory?: string; // (novo em ARQ-1) so informativo
   isInternalTransfer: boolean; // (novo em ARQ-1) true = nao entra nos relatorios
+  isPending?: boolean; // compra de cartao importada em fatura nao fechada
+  installmentNumber?: number;
+  installmentsCount?: number;
 }
 
 export interface TransactionResponseList {

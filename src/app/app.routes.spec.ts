@@ -5,6 +5,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 
+import { ImportedCardInvoiceComponent } from './features/credit-cards/imported-card-invoice.component';
 import { routes } from './app.routes';
 import { LoginComponent } from './features/login/login.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
@@ -165,9 +166,16 @@ describe('app.routes', () => {
     expect(await route.loadComponent!()).toBe(InvestmentsComponent);
   });
 
+  it('rota da fatura importada usa loadComponent com authGuard', async () => {
+    const route = routes.find((r) => r.path === 'credit-cards/imported/:bankAccountId')!;
+
+    expect(route.canActivate ?? []).toContain(authGuard);
+    expect(await route.loadComponent!()).toBe(ImportedCardInvoiceComponent);
+  });
+
   it('FE-5 criterio 29: as demais rotas continuam com component (fora do escopo do lazy loading)', () => {
     const eager = routes
-      .filter((r) => r.path !== 'reports' && r.path !== 'accounts' && r.path !== 'accounts/investments')
+      .filter((r) => !['reports', 'accounts', 'accounts/investments', 'credit-cards/imported/:bankAccountId'].includes(r.path!))
       .filter((r) => r.loadComponent != null || r.component == null)
       .map((r) => r.path);
 

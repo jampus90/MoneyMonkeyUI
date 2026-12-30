@@ -16,6 +16,12 @@ export const routes: Routes = [
   { path: 'categories', component: CategoriesComponent, canActivate: [authGuard] },
   { path: 'credit-cards', component: CreditCardsComponent, canActivate: [authGuard] },
   { path: 'credit-cards/:creditCardId', component: CreditCardDetailComponent, canActivate: [authGuard] },
+  {
+    path: 'credit-cards/imported/:bankAccountId',
+    loadComponent: () =>
+      import('./features/credit-cards/imported-card-invoice.component').then((m) => m.ImportedCardInvoiceComponent),
+    canActivate: [authGuard]
+  },
   // FE-5 (D9): Contas e Relatorios carregados sob demanda (chunks lazy).
   {
     path: 'accounts',

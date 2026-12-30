@@ -11,7 +11,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { OpenFinanceService } from '../../core/services/open-finance.service';
 import { BankAccountService } from '../../core/services/bank-account.service';
 import { OpenFinanceConnectAdapterResolver } from '../../core/open-finance/open-finance-connect-adapter.resolver';
-import { PLUGGY_SDK_MISSING_MESSAGE } from '../../core/open-finance/pluggy-open-finance-connect.adapter';
 import { FakeOpenFinanceConnectAdapter } from '../../core/open-finance/fake-open-finance-connect.adapter';
 import { BankAccountResponseList } from '../../core/models/bank-account.model';
 import {
@@ -36,8 +35,7 @@ const MSG = {
   providerDown: 'O provedor de Open Finance não respondeu. Tente novamente em instantes.',
   connectBadRequest: 'Não foi possível conectar este banco.',
   connectionError: 'Erro de conexão. Tente novamente.',
-  pluggyMissing:
-    'A conexão com a Pluggy está pré-preparada, mas o widget ainda não foi instalado neste app (pacote pluggy-connect-sdk). Veja MoneyMonkeyDocs/03-como-conectar-pluggy.md.',
+  widgetFailed: 'A conexão com o banco não foi concluída. Tente novamente.',
   syncFailed: 'Não foi possível sincronizar com o banco. Tente novamente.',
   syncIncomplete: 'A sincronização não foi concluída. Veja o aviso desta conexão.',
   syncInProgress:
@@ -203,9 +201,9 @@ export class AccountsComponent implements OnInit {
           this.loadStatus();
           return;
         }
-        adapter.open(token.accessToken).then(
+        adapter.open(token.accessToken, token.itemId).then(
           (result) => (result ? this.createConnection(result.itemId) : this.focusConnectButton()),
-          (error: unknown) => this.onWidgetError(error)
+          () => this.onWidgetError()
         );
       },
       error: (err: HttpErrorResponse) => this.onConnectHttpError(err, false)
@@ -249,9 +247,8 @@ export class AccountsComponent implements OnInit {
     this.focusConnectButton();
   }
 
-  private onWidgetError(error: unknown): void {
-    const isPluggyStub = error instanceof Error && error.message === PLUGGY_SDK_MISSING_MESSAGE;
-    this.showConnectError(isPluggyStub ? MSG.pluggyMissing : MSG.connectionError);
+  private onWidgetError(): void {
+    this.showConnectError(MSG.widgetFailed);
     this.focusConnectButton();
   }
 

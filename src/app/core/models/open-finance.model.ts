@@ -17,6 +17,7 @@ export interface ConnectTokenRequest {
 export interface ConnectTokenResponse {
   provider: OpenFinanceProviderType;
   accessToken: string; // repassar ao widget; nao guardar
+  itemId?: string | null; // so ao reconectar: item a atualizar no widget
   expiresAt?: string | null; // Pluggy: sempre null - pedir token novo a cada abertura
 }
 

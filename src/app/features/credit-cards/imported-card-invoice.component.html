@@ -1,0 +1,70 @@
+<div class="credit-card-detail-page">
+  <section class="invoice card">
+    <a routerLink="/credit-cards" class="invoice__back-link">&laquo; Voltar aos cartões</a>
+
+    <div class="invoice__header">
+      <h1 class="invoice__title">
+        @if (card) {
+          {{ card.name }} · {{ card.institutionName }}@if (card.number) { · {{ card.number }}}
+        } @else {
+          Fatura
+        }
+      </h1>
+    </div>
+
+    <div class="invoice__nav">
+      <button type="button" class="invoice-nav__prev" (click)="changeMonth(-1)" [disabled]="!invoice">&laquo; Mês anterior</button>
+      @if (invoice) {
+        <span class="invoice__month">{{ invoiceDate(invoice) | date:"MMMM 'de' y" }}</span>
+      }
+      <button type="button" class="invoice-nav__next" (click)="changeMonth(1)" [disabled]="!invoice">Próximo mês &raquo;</button>
+    </div>
+
+    @if (hasError) {
+      <p class="invoice-error" role="alert">Não foi possível carregar a fatura. Tente novamente.</p>
+    } @else if (invoice) {
+      <div class="invoice__summary">
+        <span class="invoice__total-label">{{ statusLabel(invoice) }}</span>
+        <span class="invoice__total">{{ invoice.totalValue | currency:'BRL' }}</span>
+        <span class="invoice__due invoice__dates">
+          {{ invoice.status === CardInvoiceStatus.Fechada ? 'Fechou' : 'Fecha' }} em {{ invoice.closingDate | date:'dd/MM/yyyy' }}
+          · Vence em {{ invoice.dueDate | date:'dd/MM/yyyy' }}
+          @if (invoice.datesEstimated) { (datas estimadas) }
+        </span>
+        @if (invoice.minimumPayment != null) {
+          <span class="invoice__due invoice__minimum">Pagamento mínimo: {{ invoice.minimumPayment | currency:'BRL' }}</span>
+        }
+      </div>
+
+      @if (differsFromBank(invoice)) {
+        <p class="invoice__due invoice__difference">
+          As compras importadas somam {{ invoice.itemsTotal | currency:'BRL' }}. O total acima é o informado pelo banco e pode incluir
+          juros, saldo anterior ou compras de antes do período importado.
+        </p>
+      }
+
+      @if (invoice.items.length === 0) {
+        <p class="invoice-empty">Nenhuma compra nesta fatura</p>
+      } @else {
+        <div class="installment-list__header">
+          <span>Descrição</span>
+          <span>Parcela</span>
+          <span>Data da compra</span>
+          <span>Valor</span>
+        </div>
+        <ul class="installment-list">
+          @for (item of invoice.items; track $index) {
+            <li class="installment-item">
+              <span class="installment-item__description"><span class="installment-item__description-text">{{ item.description }}</span>@if (item.isForecast) {<span class="installment-item__subscription">Prevista</span>}</span>
+              <span class="installment-item__installments">{{ installmentLabel(item) }}</span>
+              <span class="installment-item__date">{{ item.purchaseDate | date:'dd/MM/yyyy' }}</span>
+              <span class="installment-item__value">{{ item.value | currency:'BRL' }}</span>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (isLoading) {
+      <p class="loading-state">Carregando...</p>
+    }
+  </section>
+</div>

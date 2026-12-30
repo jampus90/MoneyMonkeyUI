@@ -9,7 +9,9 @@ import { of, throwError, Subject } from 'rxjs';
 import { CreditCardsComponent } from './credit-cards.component';
 import { CreditCardService } from '../../core/services/credit-card.service';
 import { CreditCardResponse } from '../../core/models/credit-card.model';
-import { CardBrand } from '../../core/models/enums.model';
+import { BankAccountService } from '../../core/services/bank-account.service';
+import { BankAccountResponse } from '../../core/models/bank-account.model';
+import { BankAccountType, CardBrand } from '../../core/models/enums.model';
 
 registerLocaleData(localePt);
 
@@ -17,6 +19,7 @@ describe('CreditCardsComponent', () => {
   let fixture: ComponentFixture<CreditCardsComponent>;
   let component: CreditCardsComponent;
   let creditCardServiceSpy: jasmine.SpyObj<CreditCardService>;
+  let bankAccountServiceSpy: jasmine.SpyObj<BankAccountService>;
 
   const nubankCard: CreditCardResponse = {
     creditCardId: 1,
@@ -46,10 +49,14 @@ describe('CreditCardsComponent', () => {
     creditCardServiceSpy = jasmine.createSpyObj('CreditCardService', ['getAll', 'create']);
     creditCardServiceSpy.getAll.and.returnValue(of({ creditCardResponses: [] }));
 
+    bankAccountServiceSpy = jasmine.createSpyObj('BankAccountService', ['getAll']);
+    bankAccountServiceSpy.getAll.and.returnValue(of({ bankAccountResponses: [], totalBalance: 0, creditCardBalance: 0 }));
+
     await TestBed.configureTestingModule({
       imports: [CreditCardsComponent],
       providers: [
         { provide: CreditCardService, useValue: creditCardServiceSpy },
+        { provide: BankAccountService, useValue: bankAccountServiceSpy },
         { provide: LOCALE_ID, useValue: 'pt-BR' },
         provideRouter([])
       ]
@@ -115,6 +122,45 @@ describe('CreditCardsComponent', () => {
   it('deve criar o componente', () => {
     fixture.detectChanges();
     expect(component).toBeTruthy();
+  });
+
+  it('mostra os cartoes importados com link para a propria fatura e ignora as outras contas', () => {
+    const imported: BankAccountResponse = {
+      bankAccountId: 7,
+      bankConnectionId: 1,
+      institutionName: 'Banco X',
+      name: 'Black',
+      type: BankAccountType.CartaoCredito,
+      number: '•••• 9437',
+      balance: 10,
+      currencyCode: 'BRL',
+      updatedAt: '2026-12-29T00:00:00Z',
+      creditLimit: 3000,
+      billClosingDate: '2026-12-30',
+      billDueDate: '2027-01-04'
+    };
+    bankAccountServiceSpy.getAll.and.returnValue(
+      of({
+        bankAccountResponses: [imported, { ...imported, bankAccountId: 8, name: 'Corrente', type: BankAccountType.Corrente }],
+        totalBalance: 0,
+        creditCardBalance: 0
+      })
+    );
+    setupWithList([]);
+
+    const rows = rowsText();
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toContain('Importado · Banco X');
+    expect(rows[0]).toContain('Fecha em 30/12');
+    expect(fixture.nativeElement.querySelector('.credit-card-item__link').getAttribute('href')).toBe('/credit-cards/imported/7');
+    expect(fixture.nativeElement.querySelector('.empty-state')).toBeNull();
+  });
+
+  it('falha ao buscar os importados nao afeta os cartoes cadastrados', () => {
+    bankAccountServiceSpy.getAll.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    setupWithList([nubankCard]);
+    expect(rowsText().length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.list-error')).toBeNull();
   });
 
   // --- Listagem ---

@@ -6,11 +6,13 @@ import { Component, OnInit, inject, ChangeDetectionStrategy, ElementRef, ViewChi
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 
 import { CreditCardService } from '../../core/services/credit-card.service';
 import { CreditCardRequest, CreditCardResponse } from '../../core/models/credit-card.model';
-import { CardBrand } from '../../core/models/enums.model';
+import { BankAccountService } from '../../core/services/bank-account.service';
+import { BankAccountResponse } from '../../core/models/bank-account.model';
+import { BankAccountType, CardBrand } from '../../core/models/enums.model';
 
 const LOAD_ERROR_MESSAGE = 'Não foi possível carregar os cartões de crédito. Tente novamente.';
 const CREATE_BAD_REQUEST_MESSAGE = 'Não foi possível salvar o cartão. Verifique os dados informados.';
@@ -83,7 +85,7 @@ function dayRangeValidator(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-credit-cards',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DatePipe],
   templateUrl: './credit-cards.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './credit-cards.component.scss'
@@ -91,11 +93,14 @@ function dayRangeValidator(control: AbstractControl): ValidationErrors | null {
 export class CreditCardsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly creditCardService = inject(CreditCardService);
+  private readonly bankAccountService = inject(BankAccountService);
 
   readonly cardBrands = CARD_BRANDS;
   readonly cardBrandLabels = CARD_BRAND_LABELS;
 
   creditCards: CreditCardResponse[] = [];
+  // Cartoes importados pelo Open Finance: somente leitura, com fatura propria.
+  importedCards: BankAccountResponse[] = [];
   isLoadingList = true;
   listError: string | null = null;
 
@@ -127,6 +132,16 @@ export class CreditCardsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCreditCards();
+    this.loadImportedCards();
+  }
+
+  // Falha silenciosa: os cartoes cadastrados continuam disponiveis.
+  private loadImportedCards(): void {
+    this.bankAccountService.getAll().subscribe({
+      next: ({ bankAccountResponses }) =>
+        (this.importedCards = bankAccountResponses.filter((a) => a.type === BankAccountType.CartaoCredito)),
+      error: () => undefined
+    });
   }
 
   loadCreditCards(): void {

@@ -7,6 +7,7 @@ import localePt from '@angular/common/locales/pt';
 import { provideRouter } from '@angular/router';
 
 import { AccountsComponent } from './accounts.component';
+import { PluggyOpenFinanceConnectAdapter } from '../../core/open-finance/pluggy-open-finance-connect.adapter';
 import { environment } from '../../../environments/environment';
 import {
   BankAccountType,
@@ -32,8 +33,7 @@ const CATEGORY = `${environment.apiBaseUrl}/api/category`;
 const norm = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 const datePipe = new DatePipe('pt-BR');
 
-const PLUGGY_MESSAGE =
-  'A conexão com a Pluggy está pré-preparada, mas o widget ainda não foi instalado neste app (pacote pluggy-connect-sdk). Veja MoneyMonkeyDocs/03-como-conectar-pluggy.md.';
+const WIDGET_FAILED_MESSAGE = 'A conexão com o banco não foi concluída. Tente novamente.';
 
 const STATUS_FAKE: OpenFinanceStatusResponse = { provider: OpenFinanceProviderType.Fake, enabled: true, connectionCount: 2 };
 const STATUS_NONE: OpenFinanceStatusResponse = { provider: OpenFinanceProviderType.None, enabled: false, connectionCount: 0 };
@@ -370,21 +370,46 @@ describe('AccountsComponent (FE-3)', () => {
       httpError(reqs[0], 500);
     });
 
-    it('criterio 15: provider Pluggy trata a rejeicao do stub com alerta e sem POST connections', fakeAsync(() => {
-      create();
-      flushInitial({ status: STATUS_PLUGGY });
-      connectButton()!.click();
-      httpMock
-        .expectOne({ method: 'POST', url: `${OF}/connect-token` })
-        .flush({ provider: OpenFinanceProviderType.Pluggy, accessToken: 'pluggy-token', expiresAt: null });
-      flushMicrotasks();
-      fixture.detectChanges();
+    describe('criterio 15: provider Pluggy', () => {
+      function openPluggyWidget(result: Promise<{ itemId: string } | null>): jasmine.Spy {
+        const open = spyOn(TestBed.inject(PluggyOpenFinanceConnectAdapter), 'open').and.returnValue(result);
+        create();
+        flushInitial({ status: STATUS_PLUGGY });
+        connectButton()!.click();
+        httpMock
+          .expectOne({ method: 'POST', url: `${OF}/connect-token` })
+          .flush({ provider: OpenFinanceProviderType.Pluggy, accessToken: 'pluggy-token', expiresAt: null, itemId: null });
+        flushMicrotasks();
+        fixture.detectChanges();
+        return open;
+      }
 
-      const alert = section('open-finance').querySelector('[role="alert"].connect-message') as HTMLElement;
-      expect(norm(alert.textContent)).toBe(PLUGGY_MESSAGE);
-      httpMock.expectNone({ method: 'POST', url: `${OF}/connections` });
-      expect(connectButton()!.disabled).toBeFalse();
-    }));
+      it('sucesso no widget envia o itemId para POST connections', fakeAsync(() => {
+        const open = openPluggyWidget(Promise.resolve({ itemId: 'pluggy-item-1' }));
+
+        expect(open).toHaveBeenCalledOnceWith('pluggy-token', null);
+        const req = httpMock.expectOne({ method: 'POST', url: `${OF}/connections` });
+        expect(req.request.body).toEqual({ itemId: 'pluggy-item-1' });
+        httpError(req, 500);
+      }));
+
+      it('falha no widget mostra alerta e nao faz POST connections', fakeAsync(() => {
+        openPluggyWidget(Promise.reject(new Error('detalhe interno')));
+
+        const alert = section('open-finance').querySelector('[role="alert"].connect-message') as HTMLElement;
+        expect(norm(alert.textContent)).toBe(WIDGET_FAILED_MESSAGE);
+        httpMock.expectNone({ method: 'POST', url: `${OF}/connections` });
+        expect(connectButton()!.disabled).toBeFalse();
+      }));
+
+      it('fechar o widget sem conectar nao mostra mensagem nem faz POST connections', fakeAsync(() => {
+        openPluggyWidget(Promise.resolve(null));
+
+        expect(q('.connect-message')).toBeNull();
+        httpMock.expectNone({ method: 'POST', url: `${OF}/connections` });
+        expect(connectButton()!.disabled).toBeFalse();
+      }));
+    });
 
     describe('criterio 16: erros do connect-token', () => {
       const cases: [number, string][] = [
@@ -834,6 +859,18 @@ describe('AccountsComponent (FE-3)', () => {
         'Esta conexão foi criada com outro provedor de Open Finance. Desconecte e conecte o banco novamente.'
       );
     });
+
+    it('criterio 28: Reconectar repassa o itemId do connect-token ao adapter', fakeAsync(() => {
+      const open = spyOn(TestBed.inject(PluggyOpenFinanceConnectAdapter), 'open').and.resolveTo(null);
+      create();
+      flushInitial();
+      button(card('Banco Horizonte (fictício)'), 'Reconectar')!.click();
+      httpMock
+        .expectOne({ method: 'POST', url: `${OF}/connect-token` })
+        .flush({ provider: OpenFinanceProviderType.Pluggy, accessToken: 'tok', itemId: 'item-1' });
+      flushMicrotasks();
+      expect(open).toHaveBeenCalledOnceWith('tok', 'item-1');
+    }));
 
     it('criterio 28: Reconectar so em AcaoNecessaria e usa connect-token com bankConnectionId', fakeAsync(() => {
       create();

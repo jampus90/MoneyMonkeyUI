@@ -98,7 +98,7 @@
       <p class="loading-state">Carregando...</p>
     } @else if (listError) {
       <p class="list-error" role="alert">{{ listError }}</p>
-    } @else if (!isLoadingList && creditCards.length === 0) {
+    } @else if (!isLoadingList && creditCards.length === 0 && importedCards.length === 0) {
       <p class="empty-state">Nenhum cartão cadastrado ainda</p>
     } @else {
       <ul class="credit-card-list">
@@ -121,6 +121,35 @@
                 [routerLink]="['/credit-cards', creditCard.creditCardId]"
                 class="credit-card-item__link"
                 [attr.aria-label]="'Ver fatura do cartão ' + creditCard.name"
+              >Ver fatura</a>
+            </div>
+          </li>
+        }
+        @for (card of importedCards; track card.bankAccountId) {
+          <li class="credit-card-item credit-card-item--outro credit-card-item--imported">
+            <div class="credit-card-item__top">
+              <span class="credit-card-item__name">{{ card.name }}</span>
+              <span class="credit-card-item__brand">Importado · {{ card.institutionName }}</span>
+            </div>
+            @if (card.number) {
+              <span class="credit-card-item__number">{{ card.number }}</span>
+            }
+            <div class="credit-card-item__days">
+              @if (card.billClosingDate) {
+                <span>Fecha em {{ card.billClosingDate | date:'dd/MM' }}</span>
+              }
+              @if (card.billDueDate) {
+                <span>Vence em {{ card.billDueDate | date:'dd/MM' }}</span>
+              }
+            </div>
+            <div class="credit-card-item__footer">
+              @if (card.creditLimit != null) {
+                <span class="credit-card-item__limit">Limite {{ card.creditLimit | currency:'BRL' }}</span>
+              }
+              <a
+                [routerLink]="['/credit-cards/imported', card.bankAccountId]"
+                class="credit-card-item__link"
+                [attr.aria-label]="'Ver fatura do cartão ' + card.name"
               >Ver fatura</a>
             </div>
           </li>

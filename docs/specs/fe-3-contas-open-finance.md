@@ -142,6 +142,22 @@ Testes com `provideHttpClient()` + `provideHttpClientTesting()`, `LOCALE_ID` `pt
 - **Provider muda entre chamadas** (ex.: 409 no meio do fluxo): o critério 16 refaz `GET status` e a tela passa a mostrar o estado "desligado".
 - **401**: tratado pelo interceptor do FE-1.
 
+## Atualização (2026-12-29): widget da Pluggy integrado
+
+Substitui D3 e os critérios 5 e 15, e o item do `pluggy-connect-sdk` em "Fora de escopo":
+
+- `PluggyOpenFinanceConnectAdapter.open()` carrega o `pluggy-connect-sdk` sob demanda e abre o widget. Sucesso resolve `{ itemId }`; fechar sem conectar resolve `null`; fechar depois de um erro, ou falhar ao abrir, rejeita.
+- `includeSandbox` vem de `environment.pluggyIncludeSandbox` (`true` só em desenvolvimento).
+- Rejeição mostra, com `role="alert"`: `"A conexão com o banco não foi concluída. Tente novamente."`, sem `POST connections`.
+- Reconectar: `ConnectTokenResponse.itemId` é repassado ao adapter, que o envia ao widget como `updateItem`.
+
+## Atualização (2026-12-29): faturas do cartão importado
+
+- `/credit-cards` lista também as contas `CartaoCredito` importadas (etiqueta "Importado", sem lançamento manual), com link para
+  `/credit-cards/imported/:bankAccountId`, que mostra `GET /api/accounts/{id}/fatura` e navega entre meses.
+- Datas e totais do banco prevalecem; a tela indica datas estimadas, parcelas previstas e diferença entre o total do banco e a soma das compras.
+- Compras contam nas transações e nos relatórios no dia da compra (cada parcela seguinte, no seu mês).
+
 ## Fora de escopo
 - Instalar ou integrar `pluggy-connect-sdk`, chamar a API da Pluggy, webhook, sandbox real.
 - Editar regra de categoria (só criar e remover); reaplicar regras em transações já importadas.

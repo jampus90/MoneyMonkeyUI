@@ -91,3 +91,9 @@ export enum InvestmentTransactionType {
   Imposto = 3,
   Outro = 4
 }
+
+export enum CardInvoiceStatus {
+  Aberta = 0,
+  Fechada = 1,
+  Futura = 2
+}
